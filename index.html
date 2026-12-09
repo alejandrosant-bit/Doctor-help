@@ -266,6 +266,8 @@ select.inl,input.inl{width:auto;min-height:36px;padding:4px 8px;display:inline-b
 .pg-side .sh-qr{order:-1;border:1.5px solid #0e6b5e;border-radius:10px;padding:6px 4px 5px;font-size:10.5px;color:#333;background:#fff}
 .pg-side .sh-qr b{color:#0e6b5e;font-size:12px}.pg-side .sh-qr img,.pg-side .sh-qr.big img{width:172px;height:172px}
 .pg-side .sh-firma>div:last-child{margin-top:auto;text-align:center;font-size:12px}.pg-side .sh-firma img{width:180px}
+.opc-f{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}.opc-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.opc-h .btn{margin-left:auto}
+.opc-b{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:6px}.opc-b textarea{width:100%;font-family:inherit}@media(max-width:700px){.opc-b{grid-template-columns:1fr}}
 .pg-num{position:absolute;right:30px;bottom:6px;font-size:10px;color:#777}
 .pg .sh-head img{width:58px;height:58px}.pg .sh-head{padding-bottom:4px}.pg .sh-head .lab b{font-size:17px}.pg .sh-head .lab div{font-size:11px;line-height:1.25}
 .pg{line-height:1.2}.pg .sh-pac{padding:4px 0;font-size:12px;gap:1px 18px}.pg .sh-sec{margin-top:5px}.pg .sh-sec h4{padding:2px;font-size:13px;margin-bottom:3px}.pg .sh-sec th{padding:2px 6px}.pg .sh-sec td{padding:1.5px 6px}.pg .sh-sec tr.subr td{padding-top:4px}
@@ -801,9 +803,18 @@ function mergeCfg(c) {
   o.bio = Object.assign({}, DEF_CFG.bio, c.bio);
   o.bs = Object.assign({}, DEF_CFG.bs, c.bs);
   if (o.horario === 'Lunes a sábado 7:00 am - 6:00 pm · Domingos y feriados 8:30 am - 4:00 pm') o.horario = DEF_CFG.horario;
+  o.opciones = Object.assign({}, c.opciones); aplicarOpciones(o.opciones);
   return o;
 }
 
+/* Opciones de los exámenes editables desde Ajustes (se guardan en la configuración y se sincronizan). */
+function aplicarOpciones(ops) {
+  for (const p of PRUEBAS) for (const f of p.f) {
+    if (f.t === 'sel') { f._o0 ??= f.o.slice(); f._d0 ??= f.d ?? null; const ov = ops?.[f.k];
+      f.o = ov?.o?.length ? ov.o.slice() : f._o0.slice(); f.d = ov && 'd' in ov ? (f.o.includes(ov.d) ? ov.d : f.o[0]) : (f.o.includes(f._d0) ? f._d0 : f.o[0]); }
+    else if (f.sug) { f._s0 ??= f.sug.slice(); const ov = ops?.[f.k]; f.sug = ov?.s ? ov.s.slice() : f._s0.slice(); }
+  }
+}
 /* ================== LÓGICA DE LABORATORIO ================== */
 const sigNum = () => Object.values(S.ordenes).reduce((m, o) => Math.max(m, +o.num || 0), 0) + 1;
 const precio = id => S.cfg.precios[id] ?? PRUEBA[id]?.p ?? 0;
@@ -1807,7 +1818,7 @@ function vAjustes() {
   const labForm = t => { const l = c.labs[t]; return `<div class="card" style="margin-bottom:14px"><h2>${t==='humano'?'Laboratorio para personas':'Laboratorio veterinario (animales)'}</h2>
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:10px"><img src="${esc(l.logo)}" style="width:72px;height:72px;object-fit:contain;background:#fff;border-radius:50%"><label class="btn sm">Cambiar logo<input type="file" accept="image/*" data-logo="${t}" hidden></label></div>
     <div class="grid g2">${[['nombre','Nombre'],['lema','Lema / subtítulo'],['dir1','Dirección en reportes y recibos (línea 1)'],['dir2','Dirección en reportes y recibos (línea 2)'],['ubicacion','Ubicación para pacientes (WhatsApp y portal)'],['rif','R.I.F.'],['email','Correo'],['tel','Teléfonos']].map(([k,n])=>`<label class="f">${n}<input data-lab="${t}" data-lk="${k}" value="${esc(l[k])}"></label>`).join('')}</div></div>`; };
-  const tabs = [['lab','Laboratorio'],['usr','PIN de acceso'],['bs','Bolívares'],['bio','Bioanalista y recibos'],['precios','Precios'],['refs','Valores de referencia'],['datos','Respaldo']];
+  const tabs = [['lab','Laboratorio'],['usr','PIN de acceso'],['bs','Bolívares'],['bio','Bioanalista y recibos'],['precios','Precios'],['refs','Valores de referencia'],['opc','Opciones de exámenes'],['datos','Respaldo']];
   let body = '';
   if (UI.at === 'lab') body = labForm('humano') + labForm('veterinario') + `<div class="card">${NUVEX}</div>`;
   if (UI.at === 'usr') body = `<div class="card" style="max-width:520px"><h2>PIN de acceso</h2>
@@ -1841,6 +1852,16 @@ function vAjustes() {
     ${Object.entries(SECCIONES).filter(([s])=>s!=='serv').map(([s,sec])=>`<div class="sec-t">${esc(sec.n)}</div>${PRUEBAS.filter(p=>p.s===s).flatMap(p=>p.f.filter(f=>f.t==='num'||f.t==='calc').map(f=>{
       const key = f.k + (f.r && !Array.isArray(f.r) ? '@'+UI.rp : ''), ov = c.refs[key], def = refDe({...f}, UI.rp);
       return `<div class="row" style="padding:6px 4px"><span class="grow">${esc(f.n)} <span class="tiny muted">${esc(f.u||'')}</span></span><input data-ref="${key}" value="${esc(ov ? (ov.r ? fmtR(ov.r) : ov.rt) : '')}" placeholder="${esc(def.rt || '—')}" style="width:min(320px,55%)"></div>`; })).join('')}`).join('')}</div>`; }
+  if (UI.at === 'opc') { UI.oq ??= ''; const q = norm(UI.oq);
+    const filas = PRUEBAS.filter(p => p.s !== 'serv').flatMap(p => p.f.filter(f => f.t === 'sel' || f.sug).map(f => ({p, f})))
+      .filter(({p, f}) => !q || norm(p.n).includes(q) || norm(f.n).includes(q) || norm(SECCIONES[p.s].n).includes(q));
+    body = `<div class="card"><p class="muted small">Cambia las opciones que aparecen al cargar resultados: <b>una opción por línea</b>. Puedes agregar, quitar, cambiar el texto o el orden. Los cambios se guardan solos y llegan a todos los equipos. Los resultados ya guardados no cambian.</p>
+      <input id="oq" placeholder="Buscar examen o campo (ej. consistencia, color, orina)" value="${esc(UI.oq)}" style="margin:8px 0 4px">
+      ${filas.slice(0, q ? 200 : 40).map(({p, f}) => { const ov = c.opciones?.[f.k], sel = f.t === 'sel';
+        return `<div class="opc-f"><div class="opc-h"><b>${esc(f.n)}</b> <span class="tiny muted">${esc(p.n)} · ${esc(cap(SECCIONES[p.s].n))}</span>${ov ? `<button class="btn sm" data-ores="${f.k}">Restaurar original</button>` : ''}</div>
+          <div class="opc-b"><label class="f">${sel ? 'Opciones' : 'Sugerencias (botones para tocar)'}<textarea data-ok="${f.k}" data-tipo="${sel ? 'o' : 's'}" rows="${Math.min(8, Math.max(3, (sel ? f.o : f.sug).length + 1))}">${esc((sel ? f.o : f.sug).join('\n'))}</textarea></label>
+          ${sel ? `<label class="f">Opción por defecto<select data-od="${f.k}">${f.o.filter(Boolean).map(x => `<option ${f.d === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}</div></div>`; }).join('') || '<div class="empty">Sin coincidencias</div>'}
+      ${!q && filas.length > 40 ? `<p class="small muted" style="margin-top:8px">Mostrando 40 de ${filas.length}. Usa el buscador para encontrar el resto.</p>` : ''}</div>`; }
   if (UI.at === 'datos') { const {corte, ords, pacs} = antiguos(), peso = JSON.stringify({p:S.pacientes, o:S.ordenes}).length;
     body = `<div class="card" style="margin-bottom:14px"><h2>Guardar información por</h2>
       <div class="chips">${[3,6,12,24].map(m=>`<button class="chip ${+c.retencion===m?'on':''}" data-ret="${m}">${m} meses</button>`).join('')}</div>
@@ -1894,6 +1915,15 @@ function bAjustes() {
   document.querySelectorAll('[data-psola]').forEach(i => i.addEventListener('change', () => { (c.preciosSola ??= {})[i.dataset.psola] = +i.value.replace(/\D/g,''); save('Precio guardado'); }));
   document.querySelectorAll('[data-precio]').forEach(i => i.addEventListener('change', () => { const v = +i.value.replace(/\D/g,''); c.precios[i.dataset.precio] = v; save('Precio guardado'); }));
   $('#rp')?.addEventListener('change', e => { UI.rp = e.target.value; render(); });
+  const oq = $('#oq'); if (oq) oq.addEventListener('input', () => { UI.oq = oq.value; const pos = oq.selectionStart; render(); const n = $('#oq'); n.focus(); n.setSelectionRange(pos, pos); });
+  const guardarOpc = async (k, cambio, msg) => { c.opciones = {...(c.opciones || {})}; const cur = {...(c.opciones[k] || {})}; cambio(cur);
+    if (!Object.keys(cur).length) delete c.opciones[k]; else c.opciones[k] = cur; aplicarOpciones(c.opciones); await save(msg); };
+  document.querySelectorAll('[data-ok]').forEach(ta => ta.addEventListener('change', () => { const k = ta.dataset.ok, tipo = ta.dataset.tipo;
+    const lista = [...new Set(ta.value.split('\n').map(s => s.trim()).filter(Boolean))];
+    if (tipo === 'o' && !lista.length) return toast('Deja al menos una opción');
+    guardarOpc(k, cur => { cur[tipo] = lista; if (tipo === 'o' && cur.d && !lista.includes(cur.d)) delete cur.d; }, 'Opciones guardadas').then(() => render()); }));
+  document.querySelectorAll('[data-od]').forEach(s => s.addEventListener('change', () => guardarOpc(s.dataset.od, cur => { cur.d = s.value; }, 'Opción por defecto guardada')));
+  document.querySelectorAll('[data-ores]').forEach(b => b.addEventListener('click', () => guardarOpc(b.dataset.ores, cur => { for (const x in cur) delete cur[x]; }, 'Restaurado').then(() => render())));
   document.querySelectorAll('[data-ref]').forEach(i => i.addEventListener('change', () => { const t = i.value.trim(), k = i.dataset.ref;
     if (!t) delete c.refs[k]; else { const m = t.match(/^(-?[\d.,]+)\s*-\s*(-?[\d.,]+)$/); c.refs[k] = m ? {r:[toNum(m[1].replace(/\.(?=\d{3})/g,'')), toNum(m[2].replace(/\.(?=\d{3})/g,''))], rt:t} : {r:null, rt:t}; }
     save('Referencia guardada'); }));
