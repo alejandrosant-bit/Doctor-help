@@ -1490,15 +1490,28 @@ function vPaciente() {
    <div class="grid g2"><div class="card"><h2>Datos</h2>${formPaciente(p)}<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn p" id="gpac">Guardar cambios</button>${esAdmin() ? '<button class="btn d" id="dpac">Eliminar</button>' : ''}</div></div>
    <div class="card"><h2>Historial (${os.length})</h2>${os.map(filaOrden).join('') || '<div class="empty">Sin órdenes.</div>'}</div></div>`;
 }
+/* Eliminar paciente con todas sus órdenes. Los pagos que ya entraron a caja se conservan como ingresos para no descuadrar la caja. */
+function eliminarPaciente(p) {
+  const ords = Object.values(S.ordenes).filter(o => o.pacId === p.id), pagos = ords.flatMap(o => (o.pagos || []).map(x => ({o, x})));
+  const total = pagos.reduce((s, {x}) => s + (+x.monto || 0), 0);
+  modal(`<h2>¿Eliminar a ${esc(p.nombre)}?</h2>
+    <p>Se borrarán <b>sus datos${ords.length ? `, ${ords.length} orden(es) con sus resultados` : ''}</b>${ords.some(o => o.token) ? ' y sus enlaces de resultados en línea' : ''}. <b>No se puede deshacer.</b></p>
+    ${pagos.length ? `<p class="small muted">Los ${pagos.length} pago(s) ya cobrados (${cop(total)}) se mantienen en la caja como ingresos, para que los cierres no se descuadren.</p>` : ''}
+    <label class="f" style="margin-top:10px">Para confirmar, escribe <b>ELIMINAR</b><input id="dpok" autocomplete="off"></label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn" data-close>Cancelar</button><button class="btn d" id="dpgo" disabled>Eliminar paciente</button></div>`);
+  $('#dpok').oninput = () => { $('#dpgo').disabled = $('#dpok').value.trim().toUpperCase() !== 'ELIMINAR'; };
+  $('#dpgo').onclick = () => { vaciarTodo();
+    for (const {o, x} of pagos) DB.put('caja', {id: uid(), tipo: 'ingreso', fecha: x.fecha, monto: +x.monto || 0, metodo: x.metodo, ...(x.moneda === 'VES' ? {moneda: 'VES', montoBs: x.montoBs} : {}), concepto: `Orden N° ${String(o.num).padStart(4,'0')} · ${p.nombre} (paciente eliminado)`, cat: 'Órdenes'});
+    for (const o of ords) { if (o.token) DB.del('publicos', o.token); DB.del('ordenes', o.id); }
+    DB.del('pacientes', p.id); cerrarModal(); toast('Paciente eliminado'); go('pacientes'); };
+}
 function bPaciente() {
   const p = S.pacientes[PARAM]; if (!p) return;
   bindFormPaciente(UI.editPac || p, cur => { UI.editPac = cur; render(); });
   $('#gpac').addEventListener('click', () => { const n = leerPaciente(UI.editPac || p); if (!n.nombre) return toast('Falta el nombre'); DB.put('pacientes', n); UI.editPac = null;
     Object.values(S.ordenes).filter(o => o.pacId === n.id && o.pac?.nombre !== n.nombre).forEach(o => DB.patch('ordenes', o.id, {pac:{nombre:n.nombre, tipo:n.tipo}})); toast('Paciente guardado'); render(); });
   $('#ordenPac').addEventListener('click', () => { UI.carry = {pac:p.id}; go('nueva'); });
-  $('#dpac')?.addEventListener('click', () => { const n = Object.values(S.ordenes).filter(o=>o.pacId===p.id).length;
-    if (n) return toast(`Tiene ${n} orden(es): no se puede eliminar`);
-    confirmar(`¿Eliminar a ${p.nombre}?`, async () => { await DB.del('pacientes', p.id); go('pacientes'); }); });
+  $('#dpac')?.addEventListener('click', () => eliminarPaciente(p));
 }
 
 /* ================== BOLÍVARES ==================
