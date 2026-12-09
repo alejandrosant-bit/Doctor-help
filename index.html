@@ -247,6 +247,7 @@ select.inl,input.inl{width:auto;min-height:36px;padding:4px 8px;display:inline-b
 .sh-mini{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:2px solid #0e6b5e;padding-bottom:4px;font-size:11.5px}.sh-mini b{color:#0e6b5e;font-size:13px;white-space:nowrap}.sh-mini span{text-align:right}
 .pg-body{display:flex;gap:16px;align-items:stretch}.pg-main{flex:1;min-width:0}.pg-side{width:190px;flex:none;display:flex;flex-direction:column;justify-content:flex-end}
 .pg-side .sh-firma{flex-direction:column;align-items:center;gap:10px;margin-top:0}.pg-side .sh-qr{flex-direction:column;text-align:center;margin:0;max-width:none;gap:4px;font-size:10px}.pg-side .sh-firma img{width:170px}
+.pg:has(.sh-prueba){outline:3px solid #0e6b5e;outline-offset:-3px}
 .pg-num{position:absolute;right:30px;bottom:6px;font-size:10px;color:#777}
 .pg .sh-head img{width:58px;height:58px}.pg .sh-head{padding-bottom:4px}.pg .sh-head .lab b{font-size:17px}.pg .sh-head .lab div{font-size:11px;line-height:1.25}
 .pg{line-height:1.2}.pg .sh-pac{padding:4px 0;font-size:12px;gap:1px 18px}.pg .sh-sec{margin-top:5px}.pg .sh-sec h4{padding:2px;font-size:13px;margin-bottom:3px}.pg .sh-sec th{padding:2px 6px}.pg .sh-sec td{padding:1.5px 6px}.pg .sh-sec tr.subr td{padding-top:4px}
@@ -1193,8 +1194,8 @@ function tabRep(o) {
   const p = S.pacientes[o.pacId] || o.pac, secs = seccionesDe(o);
   UI.repSecs ??= new Set(secs);
   return `<div class="card" style="margin-bottom:12px"><div class="repact">
-     <span class="grow small muted hm">Vista previa tamaño carta. Para enviar el PDF: Imprimir → “Guardar como PDF” y adjúntalo en WhatsApp.</span>
-     <button class="btn p" id="imprimir">Imprimir / PDF</button>
+     <span class="small muted hm" style="flex:1 1 100%">Vista previa. Al imprimir se ajusta a la hoja configurada en <b>⚙ Ajustar impresión</b>.</span>
+     <button class="btn p" id="imprimir">Imprimir / PDF</button><button class="btn" id="cfgImp" title="Configurar impresión">⚙ Ajustar impresión</button>
      <button class="btn wa" id="waImg">${WA_ICO} Enviar reporte por WhatsApp</button>
      <a class="btn" target="_blank" rel="noopener" href="${esc(waLink(o, false))}">${o.token && S.cfg.portal !== false ? 'Enviar enlace por WhatsApp' : 'Solo avisar (texto)'}</a></div>
      ${secs.length > 1 ? `<div class="chips" style="margin-top:10px"><span class="small muted" style="align-self:center">Imprimir:</span>${secs.map(s=>`<button class="chip ${UI.repSecs.has(s)?'on':''}" data-rs="${s}">${esc(cap(SECCIONES[s].n))}</button>`).join('')}</div>` : ''}
@@ -1317,7 +1318,11 @@ async function enviarImagenes(html, base, texto, waUrl) {
       await navigator.clipboard.write([new ClipboardItem({'image/png': png})]); toast('Imagen copiada: ahora abre el chat y pégala'); } catch(e) { toast('No se pudo copiar. Usa “Descargar imagen”.'); } });
 }
 /* Impresión: hojas del tamaño elegido (media carta por defecto). Si el reporte no cabe, se parte en varias hojas repitiendo encabezado y datos del paciente. */
-const PAPELES = {media: {w: 728, h: 440, css: '5.5in 8.5in', rot: true, n: 'Media carta (21,6 × 14 cm, horizontal)'}, carta: {w: 739, h: 970, css: 'letter', n: 'Carta (21,6 × 27,9 cm)'}};
+const PAPELES = {media: {w: 728, h: 440, css: '5.5in 8.5in', rot: true, n: 'Media carta vertical · reporte girado (como Excel)'}, mediah: {w: 728, h: 440, css: '8.5in 5.5in', n: 'Media carta horizontal'}, carta: {w: 739, h: 970, css: 'letter', n: 'Carta'}};
+/* Ajustes de impresión de ESTE equipo (cada PC e impresora es distinta). */
+const PIMP_KEY = 'lab_impresion';
+function pimp() { let x = {}; try { x = JSON.parse(localStorage.getItem(PIMP_KEY) || '{}'); } catch(e) {} return {papel: x.papel || S.cfg.papel || 'media', escala: +x.escala || 100, dx: +x.dx || 0, dy: +x.dy || 0}; }
+const guardarPimp = x => { try { localStorage.setItem(PIMP_KEY, JSON.stringify(x)); } catch(e) {} };
 /* Márgenes de 1 cm en la hoja: funciona igual aunque el navegador ponga sus propios márgenes.
    Cada reporte se reduce hasta caber en UNA hoja; solo si quedaría demasiado pequeño se parte en varias. */
 const PG_PAD = 4, Z_MIN = 0.5;
@@ -1333,7 +1338,7 @@ function paginar(html, clave) {
     /* 1) ¿Cabe todo en una hoja reduciendo el tamaño? */
     Z = 1; let prueba = nueva(); prueba.firstChild.innerHTML = sh.innerHTML;
     /* Media carta horizontal: como su formato de siempre, resultados a la izquierda y firma + QR a la derecha. */
-    if (clave === 'media') { const inn0 = prueba.firstChild, fir = inn0.querySelector(':scope > .sh-firma'), cuerpo = [...inn0.children].filter(k => !k.matches('.sh-head,.sh-pac,.sh-foot,.sh-firma'));
+    if (clave === 'media' || clave === 'mediah') { const inn0 = prueba.firstChild, fir = inn0.querySelector(':scope > .sh-firma'), cuerpo = [...inn0.children].filter(k => !k.matches('.sh-head,.sh-pac,.sh-foot,.sh-firma'));
       if (fir && cuerpo.length) { const body = document.createElement('div'); body.className = 'pg-body'; body.innerHTML = '<div class="pg-main"></div><div class="pg-side"></div>';
         inn0.insertBefore(body, cuerpo[0]); cuerpo.forEach(k => body.firstChild.appendChild(k)); body.lastChild.appendChild(fir); } }
     for (let i = 0; i < 8 && !cabe(prueba); i++) { Z = Math.max(Z_MIN, Z * lim / alto(prueba) * 0.99); prueba.firstChild.style.zoom = Z; if (Z === Z_MIN) break; }
@@ -1365,12 +1370,32 @@ function paginar(html, clave) {
   meas.remove();
   return out.map(pg => pg.outerHTML).join('');
 }
-function imprimir(html, clave) { clave = clave || S.cfg.papel || 'media'; const P = PAPELES[clave] || PAPELES.media;
+function imprimir(html, clave) { const cf = pimp(); clave = clave || cf.papel; const P = PAPELES[clave] || PAPELES.media; if (clave !== cf.papel) { cf.escala = 100; cf.dx = cf.dy = 0; }
   let st = document.getElementById('pgcss'); if (!st) { st = document.createElement('style'); st.id = 'pgcss'; document.head.appendChild(st); }
   st.textContent = `@media print{@page{size:${P.css};margin:0.4in}}`;
   try { html = paginar(html, clave); } catch(e) { console.error(e); }
-  const pr = $('#print'); pr.className = P.rot ? 'rot' : ''; pr.innerHTML = html;
+  const pr = $('#print'); pr.className = P.rot ? 'rot' : ''; pr.innerHTML = html; pr.style.zoom = cf.escala / 100; pr.style.paddingLeft = cf.dx + 'mm'; pr.style.paddingTop = cf.dy + 'mm';
   if (P.rot) pr.querySelectorAll(':scope > .sheet').forEach(s => { const w = document.createElement('div'); w.className = 'pgw'; s.before(w); w.appendChild(s); }); try { window.print(); } catch(e) { toast('Tu navegador no permite imprimir desde aquí'); } }
+function configImpresion() {
+  const cf = pimp();
+  modal(`<h2>Configurar impresión</h2><p class="muted small">Se guarda solo en este equipo. Imprime la hoja de prueba y ajusta hasta que el marco salga completo.</p>
+    <label class="f">Hoja y orientación<select id="ci_p">${Object.entries(PAPELES).map(([k, x]) => `<option value="${k}" ${cf.papel === k ? 'selected' : ''}>${x.n}</option>`).join('')}</select></label>
+    <label class="f" style="margin-top:10px">Tamaño del contenido: <b id="ci_ev">${cf.escala}%</b><input type="range" id="ci_e" min="40" max="200" step="5" value="${cf.escala}"></label>
+    <div class="grid g2" style="margin-top:10px"><label class="f">Mover a la derecha (mm)<input id="ci_x" type="number" step="1" value="${cf.dx}"></label><label class="f">Mover hacia abajo (mm)<input id="ci_y" type="number" step="1" value="${cf.dy}"></label></div>
+    <p class="tiny muted" style="margin-top:8px">En la ventana de imprimir de Chrome: <b>Más ajustes → Tamaño del papel</b> igual al de la impresora (media carta / Statement), <b>Escala: Predeterminado</b> y sin <b>Encabezados y pies de página</b>.</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px"><button class="btn" id="ci_r">Restablecer</button><button class="btn" id="ci_t">Imprimir hoja de prueba</button><button class="btn p" id="ci_ok">Guardar</button></div>`);
+  const leer = () => ({papel: $('#ci_p').value, escala: +$('#ci_e').value, dx: +$('#ci_x').value || 0, dy: +$('#ci_y').value || 0});
+  $('#ci_e').oninput = () => { $('#ci_ev').textContent = $('#ci_e').value + '%'; };
+  $('#ci_r').onclick = () => { $('#ci_e').value = 100; $('#ci_ev').textContent = '100%'; $('#ci_x').value = 0; $('#ci_y').value = 0; };
+  $('#ci_t').onclick = () => { guardarPimp(leer()); imprimir(hojaPrueba()); };
+  $('#ci_ok').onclick = () => { guardarPimp(leer()); cerrarModal(); toast('Impresión configurada en este equipo'); };
+}
+function hojaPrueba() {
+  const filas = Array.from({length: 18}, (_, i) => `<tr><td>Prueba ${i + 1}</td><td class="v">${(i * 7) % 50 + 5}</td><td>mg/dL</td><td class="rf">10 - 40</td></tr>`).join('');
+  return `<div class="sheet"><div class="sh-head"><img src="${esc(S.cfg.labs.humano.logo)}" alt=""><div class="lab sh-prueba"><b>HOJA DE PRUEBA</b><div>Si ves este texto, el marco verde completo y la firma a la derecha, la impresión está bien.</div></div></div>
+    <div class="sh-sec"><h4>EJEMPLO DE RESULTADOS</h4><table><thead><tr><th style="width:42%">PRUEBA</th><th>RESULTADO</th><th>UNIDAD</th><th>VALOR DE REFERENCIA</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <div class="sh-firma"><div><div style="height:60px"></div><div style="border-top:1px solid #555;padding-top:3px">Firma</div></div></div><div class="sh-foot"><span>Esquina inferior</span><span>Fin de la hoja ✓</span></div></div>`;
+}
 function modal(html) { $('#mbox').innerHTML = html; $('#modal').classList.add('on'); $('#modal').onclick = e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) cerrarModal(); }; }
 const cerrarModal = () => $('#modal').classList.remove('on');
 function confirmar(msg, ok, btn = 'Sí, continuar') { modal(`<h2>${esc(msg)}</h2><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Cancelar</button><button class="btn d" id="cok">${esc(btn)}</button></div>`);
@@ -1421,6 +1446,7 @@ function bOrden() {
   document.querySelectorAll('[data-rs]').forEach(b => b.addEventListener('click', () => { const s = b.dataset.rs; UI.repSecs.has(s) ? UI.repSecs.delete(s) : UI.repSecs.add(s); render(); }));
   $('#sepPag')?.addEventListener('change', e => { UI.sep = e.target.checked; render(); });
   $('#imprimir')?.addEventListener('click', () => imprimir(reporteHTML(ORD(), UI.repSecs, UI.sep)));
+  $('#cfgImp')?.addEventListener('click', configImpresion);
   $('#waImg')?.addEventListener('click', () => { const o = ORD(), p = S.pacientes[o.pacId] || o.pac;
     enviarImagenes(reporteHTML(o, UI.repSecs, UI.sep), nombreArchivo(`Resultados ${p.nombre} ${String(o.num).padStart(4,'0')}`), waTexto(o, false), waLink(o, false)); });
   $('#verRecibo')?.addEventListener('click', () => { modal(`<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px"><button class="btn wa" id="waRec">${WA_ICO} Enviar por WhatsApp</button><button class="btn p" id="impRec">Imprimir</button><button class="btn" data-close>Cerrar</button></div><div class="preview">${reciboHTML(ORD())}</div>`);
@@ -1770,7 +1796,7 @@ function vAjustes() {
     <label class="f" style="margin-top:10px">Métodos de pago (separados por coma)<input id="mets" value="${esc(c.metodos.join(', '))}"></label>
     <label class="f" style="margin-top:10px">Categorías de gastos (separadas por coma)<input id="cats" value="${esc(c.catGastos.join(', '))}"></label>
     <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="portal" style="width:20px;min-height:20px" ${c.portal !== false ? 'checked' : ''}> Portal de resultados: poner código QR y enlace en los reportes validados</label>
-    <label class="f" style="margin-top:10px">Tamaño de hoja para imprimir<select id="papel">${Object.entries(PAPELES).map(([k, x]) => `<option value="${k}" ${(c.papel || 'media') === k ? 'selected' : ''}>${x.n}</option>`).join('')}</select></label>
+    <div style="margin-top:10px"><button class="btn" id="cfgImp2">⚙ Configurar impresión de este equipo</button></div>
     <label class="f" style="margin-top:10px">Dirección de la app para los enlaces <span class="tiny">(déjala vacía para usar la actual)</span><input id="purl" value="${esc(c.portalUrl || '')}" placeholder="https://laboratorio-cardiosalud.netlify.app/"></label>
     <label class="f" style="margin-top:10px">Avisar vencimiento de reactivos con (días de anticipación)<input id="invd" inputmode="numeric" value="${esc(c.invDias || 30)}"></label>
     <label class="f" style="margin-top:10px">ISI del reactivo de PT (para calcular INR)<input id="isi" inputmode="decimal" value="${esc(c.isi)}"></label>
@@ -1805,6 +1831,7 @@ function vAjustes() {
 const leerImg = (file, max) => new Promise(res => { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const s = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas');
   cv.width = im.width*s; cv.height = im.height*s; cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const w = cv.toDataURL('image/webp', 0.85); res(w.startsWith('data:image/webp') ? w : cv.toDataURL('image/png')); }; im.src = r.result; }; r.readAsDataURL(file); });
 function bAjustes() {
+  $('#cfgImp2')?.addEventListener('click', configImpresion);
   $('#pinOk')?.addEventListener('click', async e => { const a = $('#pinA').value, n = $('#pinN').value, n2 = $('#pinN2').value;
     if (!/^\d{6}$/.test(n)) return toast('El PIN nuevo debe tener 6 números'); if (n !== n2) return toast('Los PIN nuevos no coinciden');
     const ha = await hashPin(a); if (DB === DemoDB) { if (ha !== (pinLocal() || PIN_INICIAL_HASH)) return toast('El PIN actual no es correcto'); guardarPinLocal(await hashPin(n)); toast('PIN cambiado'); render(); return; }
@@ -1832,7 +1859,7 @@ function bAjustes() {
   $('#bfirma')?.addEventListener('change', async e => { if (!e.target.files[0]) return; c.bio.firma = await leerImg(e.target.files[0], 400); await save('Firma actualizada'); render(); });
   $('#qfirma')?.addEventListener('click', async () => { c.bio.firma = ''; await save(); render(); });
   $('#gbio')?.addEventListener('click', () => { c.bio.nombre = $('#bnom').value; c.bio.cargo = $('#bcar').value; c.horario = $('#hor').value; c.notaRecibo = $('#nrec').value;
-    c.metodos = $('#mets').value.split(',').map(s=>s.trim()).filter(Boolean); c.catGastos = $('#cats').value.split(',').map(s=>s.trim()).filter(Boolean); c.isi = toNum($('#isi').value) || 1; c.portal = $('#portal').checked; c.portalUrl = $('#purl').value.trim(); c.papel = $('#papel').value; c.invDias = +$('#invd').value || 30; save(); });
+    c.metodos = $('#mets').value.split(',').map(s=>s.trim()).filter(Boolean); c.catGastos = $('#cats').value.split(',').map(s=>s.trim()).filter(Boolean); c.isi = toNum($('#isi').value) || 1; c.portal = $('#portal').checked; c.portalUrl = $('#purl').value.trim(); c.invDias = +$('#invd').value || 30; save(); });
   document.querySelectorAll('[data-panimal]').forEach(i => i.addEventListener('change', () => { (c.preciosAnimal ??= {})[i.dataset.panimal] = +i.value.replace(/\D/g,''); save('Precio guardado'); }));
   document.querySelectorAll('[data-psola]').forEach(i => i.addEventListener('change', () => { (c.preciosSola ??= {})[i.dataset.psola] = +i.value.replace(/\D/g,''); save('Precio guardado'); }));
   document.querySelectorAll('[data-precio]').forEach(i => i.addEventListener('change', () => { const v = +i.value.replace(/\D/g,''); c.precios[i.dataset.precio] = v; save('Precio guardado'); }));
