@@ -298,7 +298,7 @@ const SECCIONES = {
   quim:{n:'QUÍMICA SANGUÍNEA'}, sero:{n:'SEROLOGÍA'}, resp:{n:'PANEL RESPIRATORIO (PRUEBA RÁPIDA)'},
   elisa:{n:'PRUEBAS ESPECIALES (TÉCNICA DE ELISA)'}, tumor:{n:'MARCADORES TUMORALES (ELISA)'},
   febriles:{n:'ANTÍGENOS FEBRILES'}, misc:{n:'MISCELÁNEO'}, uro:{n:'UROANÁLISIS'}, orina:{n:'ESTUDIOS EN ORINA'},
-  copro:{n:'COPROANÁLISIS'}, heces:{n:'ANÁLISIS EN MUESTRA DE HECES'}, drogas:{n:'DROGAS DE ABUSO'},
+  copro:{n:'COPROANÁLISIS'}, leucof:{n:'LEUCOGRAMA FECAL'}, heces:{n:'ANÁLISIS EN MUESTRA DE HECES'}, drogas:{n:'DROGAS DE ABUSO'},
   pleural:{n:'LÍQUIDO PLEURAL'}, serv:{n:'SERVICIOS'}
 };
 
@@ -422,7 +422,7 @@ const PRUEBAS = [
 
   one('mycom','sero',0,sel('mycom','Mycoplasma pneumoniae IgM',POSNEG,'NEGATIVO')),
   /* ---------- PANEL RESPIRATORIO ---------- */
-  {id:'rih',s:'heces',p:0,n:'Reacción inflamatoria en heces',f:[
+  {id:'rih',s:'leucof',p:0,n:'Leucograma fecal',f:[
     {k:'rih_leu',n:'Leucocitos',u:'xC',t:'txt',d:'0-2',sug:['0-2','2-4','4-6','6-10','10-20','Incontables']},
     num('rih_pmn','Polimorfonucleares','%',null,{opt:1}), num('rih_mn','Mononucleares','%',null,{opt:1}),
     sel('rih_res','Resultado',['NEGATIVA','POSITIVA'],'Menos de 5 leucocitos xC')]},
@@ -617,7 +617,7 @@ const ORDEN_FORM = [
    ['Hepatitis "C"',['hepc']],['Hepatitis "B" anti core',['hbcore']],['Antígenos febriles',['febriles']],['Toxoplasmosis IgG/IgM cualitativo',['toxog_r','toxom_r']],
    ['Toxoplasmosis IgG/IgM cuantitativo',['toxog','toxom']],['Panel respiratorio',['resp']]]},
  {g:'Heces y orina',i:[['H. pylori en heces',['hpyl_ag']],['H. pylori en sangre',['hpyl_ab']],['Prueba de embarazo cuantitativa',['bhcg']],['Prueba de embarazo cualitativa',['emb']],
-   ['Coproanálisis',['copro']],['Sangre oculta en heces',['soh']],['Reacción inflamatoria en heces',['rih']],['Sudán III',['sudan']],['Azúcares reductores',['hecesvar']],['Uroanálisis',['uro']],['Depuración de creatinina',['depcrea']],['Proteinuria de 24 horas',['prot24']],
+   ['Coproanálisis',['copro']],['Sangre oculta en heces',['soh']],['Leucograma fecal',['rih']],['Sudán III',['sudan']],['Azúcares reductores',['hecesvar']],['Uroanálisis',['uro']],['Depuración de creatinina',['depcrea']],['Proteinuria de 24 horas',['prot24']],
    ['Microalbuminuria',['malbp']],['Electrolitos en orina',['eleco']],['Drogas de abuso',['drogas']]]},
  {g:'Pruebas especiales',i:[['T3 libre',['t3l']],['T4 libre',['t4l']],['T.S.H. ultrasensible',['tsh']],['Anti T.P.O.',['atpo']],['Anti-TG (anti-tiroglobulina)',['atg']],['Insulina',['insul']],['Cortisol',['cort8']],
    ['Ferritina',['ferr_e']],['Troponina I',['tropi']],['Dímero D',['dimd']],['Chagas recombinante',['chagas']],['IgE total',['ige']],['Testosterona total y libre',['testo']],['Testosterona total (sola)',['testot']]]},
