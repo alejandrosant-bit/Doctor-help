@@ -1,17 +1,20 @@
 /* Service worker: hace que la app abra y funcione sin internet.
    La versión cambia sola en cada compilación, así los equipos reciben la actualización. */
-const VERSION = '538cbeb54b';
+const VERSION = '6d63f4b7e6';
 const CACHE = 'labcardio-' + VERSION;
 const ARCHIVOS = ["./", "index.html", "firebase.js", "html2canvas.min.js", "firebase-config.js", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png", "apple-touch-icon.png", "favicon.png", "fonts/figtree-latin-400-normal.woff2", "fonts/figtree-latin-500-normal.woff2", "fonts/figtree-latin-600-normal.woff2", "fonts/figtree-latin-700-normal.woff2", "fonts/figtree-latin-800-normal.woff2"];
+const ESENCIALES = ["./", "index.html", "firebase.js", "firebase-config.js", "manifest.json", "icon-192.png"];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+  /* Instalación rápida: solo lo esencial para abrir sin internet. El resto se guarda después, en segundo plano. */
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ESENCIALES)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
     .then(ks => Promise.all(ks.filter(k => k.startsWith('labcardio-') && k !== CACHE).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+    .then(() => self.clients.claim())
+    .then(() => caches.open(CACHE)).then(c => Promise.all(ARCHIVOS.filter(f => !ESENCIALES.includes(f)).map(f => c.match(f).then(r => r || c.add(f).catch(() => {}))))));
 });
 
 self.addEventListener('fetch', e => {
