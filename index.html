@@ -2104,8 +2104,15 @@ render();
 if (ROUTE !== 'r') DB.init().catch(e => { console.error(e); $('#root').innerHTML = `<div class="login card"><h2>No se pudo conectar</h2><p class="muted">${esc(e.message)}</p></div>`; });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   try { const habia = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia) toast('App actualizada. Recarga la página para ver la versión nueva.'); });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const revisar = () => reg.update().catch(() => {});
+      setInterval(revisar, 15 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) revisar(); });
+    }).catch(() => {});
+    /* Versión nueva: se recarga sola apenas sea seguro (sin datos sin guardar, sin ventana abierta, sin estar escribiendo). */
+    let recargar = false;
+    const intentar = () => { if (!recargar) return; const escribiendo = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+      if (S.bloqueado || (!Object.keys(COLA).length && !escribiendo && !$('#modal').classList.contains('on'))) { recargar = false; location.reload(); } };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!habia) return; recargar = true; toast('Actualizando la app…'); setTimeout(intentar, 1500); setInterval(intentar, 5000); });
   } catch(e) {} }
 }
 </script>
