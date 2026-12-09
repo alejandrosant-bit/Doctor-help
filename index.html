@@ -1343,50 +1343,27 @@ function pimp() { let x = {}; try { x = JSON.parse(localStorage.getItem(PIMP_KEY
 const guardarPimp = x => { try { localStorage.setItem(PIMP_KEY, JSON.stringify(x)); } catch(e) {} };
 /* Márgenes de 1 cm en la hoja: funciona igual aunque el navegador ponga sus propios márgenes.
    Cada reporte se reduce hasta caber en UNA hoja; solo si quedaría demasiado pequeño se parte en varias. */
-const PG_PAD = 4, Z_MIN = 0.5;
+const PG_PAD = 4;
+/* Todo el reporte en UNA hoja: se reduce lo necesario. Se mide sin usar zoom (Chrome viejo mide distinto con zoom). */
 function paginar(html, clave) {
-  const P = PAPELES[clave] || PAPELES.media, lim = P.h - PG_PAD * 2, tmp = document.createElement('div'); tmp.innerHTML = html;
+  const P = PAPELES[clave] || PAPELES.media, lim = P.h - PG_PAD * 2, iw = P.w - PG_PAD * 2, tmp = document.createElement('div'); tmp.innerHTML = html;
   const meas = document.createElement('div'); meas.className = 'pg-meas'; document.body.appendChild(meas); const out = [];
-  let Z = 1;
-  const nueva = () => { const pg = document.createElement('div'); pg.className = `sheet pg pg-${clave}`; pg.style.width = P.w + 'px'; pg.style.height = P.h + 'px'; pg.innerHTML = '<div class="pg-in"></div>'; pg.firstChild.style.zoom = Z; meas.appendChild(pg); return pg; };
-  const alto = pg => pg.firstChild.getBoundingClientRect().height;
-  const cabe = pg => alto(pg) <= lim;
   const hojas = [...tmp.children].filter(x => x.classList.contains('sheet')); if (!hojas.length) hojas.push(tmp);
   for (const sh of hojas) {
-    /* 1) ¿Cabe todo en una hoja reduciendo el tamaño? */
-    Z = 1; let prueba = nueva(); prueba.firstChild.innerHTML = sh.innerHTML;
-    /* Media carta horizontal: como su formato de siempre, resultados a la izquierda y firma + QR a la derecha. */
-    if (clave === 'media' || clave === 'mediav') { const inn0 = prueba.firstChild, fir = inn0.querySelector(':scope > .sh-firma'), cuerpo = [...inn0.children].filter(k => !k.matches('.sh-head,.sh-pac,.sh-foot,.sh-firma'));
+    const pg = document.createElement('div'); pg.className = `sheet pg pg-${clave}`; pg.style.width = P.w + 'px'; pg.style.height = P.h + 'px';
+    const inn = document.createElement('div'); inn.className = 'pg-in'; inn.innerHTML = sh.innerHTML; pg.appendChild(inn); meas.appendChild(pg);
+    /* Media carta: resultados a la izquierda y firma + QR a la derecha. */
+    if (clave === 'media' || clave === 'mediav') { const fir = inn.querySelector(':scope > .sh-firma'), cuerpo = [...inn.children].filter(k => !k.matches('.sh-head,.sh-pac,.sh-foot,.sh-firma'));
       if (fir && cuerpo.length) { const body = document.createElement('div'); body.className = 'pg-body'; body.innerHTML = '<div class="pg-main"></div><div class="pg-side"></div>';
-        inn0.insertBefore(body, cuerpo[0]); cuerpo.forEach(k => body.firstChild.appendChild(k)); body.lastChild.appendChild(fir); } }
-    for (let i = 0; i < 8 && !cabe(prueba); i++) { Z = Math.max(Z_MIN, Z * lim / alto(prueba) * 0.99); prueba.firstChild.style.zoom = Z; if (Z === Z_MIN) break; }
-    if (cabe(prueba)) { out.push(prueba); prueba.remove(); continue; }
-    prueba.remove(); Z = Z_MIN;
-    /* 2) Muy largo: se parte en varias hojas al tamaño mínimo, repitiendo una línea de encabezado. */
-    const kids = [...sh.children], hd = sh.querySelector('.sh-head'), pc = sh.querySelector('.sh-pac'), celdas = pc ? [...pc.children] : [];
-    const mini = document.createElement('div'); mini.className = 'sh-mini'; mini.innerHTML = `<b></b><span></span>`;
-    mini.firstChild.textContent = hd?.querySelector('.lab b')?.textContent || ''; mini.lastChild.innerHTML = [celdas[0], celdas[3], celdas[1]].filter(Boolean).map(c => c.innerHTML).join(' &nbsp;·&nbsp; ');
-    const head = hd || pc ? [mini] : [];
-    let pg = nueva(), inn = pg.firstChild, propios = 0;
-    const cerrar = () => { out.push(pg); pg.remove(); pg = nueva(); inn = pg.firstChild; head.forEach(h => inn.appendChild(h.cloneNode(true))); propios = 0; };
-    for (const k of kids) {
-      inn.appendChild(k); if (cabe(pg)) { if (!k.matches('.sh-head,.sh-pac')) propios++; continue; }
-      inn.removeChild(k);
-      const filas = k.matches('.sh-sec') ? [...k.querySelectorAll('tbody > tr')] : [];
-      if (filas.length) {
-        let parte, tb;
-        const nuevaParte = cont => { parte = k.cloneNode(true); tb = parte.querySelector('tbody'); tb.innerHTML = ''; const h = parte.querySelector('h4'); if (cont && h) h.textContent += ' (continuación)'; inn.appendChild(parte); };
-        let ini = 0; while (ini < filas.length - 1 && filas[ini].classList.contains('subr')) ini++; const primeras = filas.slice(0, ini + 1);
-        nuevaParte(false); primeras.forEach(r => tb.appendChild(r)); if (!cabe(pg) && propios) { parte.remove(); cerrar(); nuevaParte(false); primeras.forEach(r => tb.appendChild(r)); } propios++;
-        for (const r of filas.slice(ini + 1)) { tb.appendChild(r); if (cabe(pg)) continue; tb.removeChild(r);
-          const llevar = []; while (tb.children.length > 1 && tb.lastElementChild.classList.contains('subr')) { const x = tb.lastElementChild; x.remove(); llevar.unshift(x); }
-          cerrar(); nuevaParte(true); llevar.forEach(x => tb.appendChild(x)); tb.appendChild(r); propios++; }
-      } else { if (k.matches('.sh-foot')) { inn.appendChild(k); if (alto(pg) <= lim + 10) continue; inn.removeChild(k); } if (propios) cerrar(); inn.appendChild(k); propios++; }
-    }
-    out.push(pg); pg.remove();
+        inn.insertBefore(body, cuerpo[0]); cuerpo.forEach(k => body.firstChild.appendChild(k)); body.lastChild.appendChild(fir); } }
+    const alto = z => { inn.style.zoom = ''; inn.style.width = (iw / z) + 'px'; return inn.offsetHeight * z; };
+    let Z = 1;
+    if (alto(1) > lim) { let lo = 0.15, hi = 1; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (alto(m) <= lim) lo = m; else hi = m; } Z = lo * 0.995; }
+    inn.style.width = (iw / Z) + 'px'; inn.style.zoom = Z;
+    out.push(pg.outerHTML); pg.remove();
   }
   meas.remove();
-  return out.map(pg => pg.outerHTML).join('');
+  return out.join('');
 }
 function imprimir(html, clave) { const cf = pimp(); clave = clave || cf.papel; const P = PAPELES[clave] || PAPELES.media; if (clave !== cf.papel) { cf.escala = 100; cf.dx = cf.dy = 0; }
   let st = document.getElementById('pgcss'); if (!st) { st = document.createElement('style'); st.id = 'pgcss'; document.head.appendChild(st); }
