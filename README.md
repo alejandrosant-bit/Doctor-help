@@ -18,14 +18,17 @@ App web instalable (PWA) para el laboratorio: órdenes, carga de resultados en t
 ## Puesta en marcha (una sola vez)
 
 ### 1. Firebase (proyecto **doctorhelp**, compartido con otras apps)
-Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras apps. Solo entran las personas autorizadas del laboratorio.
+Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras apps. Se entra con un **PIN de acceso de 6 números** (inicial: **092026**).
 1. En la consola de Firebase, abre **doctorhelp** → **Authentication → Método de acceso** → verifica que **Correo electrónico/contraseña** esté habilitado.
-2. **Firestore → Reglas**: abre `firestore.rules` y **copia solo el bloque marcado “LABORATORIO CARDIOSALUD”** dentro de las reglas que ya existen (no borres las de las otras apps). Cambia `CORREO_DEL_ADMINISTRADOR` por el correo del dueño. Publica.
-3. **⚙ Configuración del proyecto → Tus apps → App web**: copia el bloque `firebaseConfig` y pégalo en `firebase-config.js`. En ese mismo archivo, cambia `CORREO_DEL_ADMINISTRADOR` por el correo del dueño (el mismo de las reglas).
-4. Abre la app ya publicada → **“Primera vez: crear la cuenta del administrador”** (si ese correo ya tiene cuenta en doctorhelp, entra directo con su contraseña).
-5. En **Ajustes → Usuarios**, el administrador crea las cuentas del personal y elige su rol:
-   - **Administrador:** todo (Ajustes, precios, borrar órdenes o pagos, archivar).
-   - **Personal:** órdenes, resultados, pacientes, caja e inventario; no ve Ajustes ni puede borrar.
+2. **Firestore → Reglas**: abre `firestore.rules` y **copia solo el bloque marcado “LABORATORIO CARDIOSALUD”** dentro de las reglas que ya existen (no borres las de las otras apps). Ya trae la cuenta del laboratorio (`acceso@cardiosalud-lab.app`). Publica.
+3. **⚙ Configuración del proyecto → Tus apps → App web**: copia el bloque `firebaseConfig` y pégalo en `firebase-config.js`.
+4. Abre la app ya publicada **con internet** y escribe el PIN **092026**. La primera vez la app crea sola la cuenta del laboratorio en doctorhelp (el PIN es su contraseña).
+5. **Cómo funciona el PIN:**
+   - Se pide al abrir la app, al tocar **🔒 Bloquear** y tras 10 minutos en segundo plano (o 30 sin tocarla).
+   - **Funciona sin internet:** después de entrar una vez con conexión, cada equipo verifica el PIN por sí solo (guarda solo una huella cifrada, no el PIN).
+   - Un equipo **nuevo** necesita internet la primera vez.
+   - Para cambiarlo: **Ajustes → PIN de acceso** (pide el actual; se necesita internet). Los otros equipos pedirán el PIN nuevo cuando se conecten.
+   - Firebase bloquea temporalmente tras muchos intentos fallidos.
 6. En **Ajustes → Bioanalista y recibos → Dirección de la app**, escribe la dirección de Netlify (para los enlaces y QR del portal).
 
 ### 2. GitHub + Netlify

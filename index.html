@@ -198,6 +198,14 @@ input.monto{font-size:26px;font-weight:800;min-height:56px;font-variant-numeric:
 @media(max-width:600px){.kpi3 .kpi b.kpi-m{font-size:17px}}
 .pex{display:flex;align-items:center;gap:6px;margin-left:auto}
 @media(max-width:600px){.deu-o{padding-left:0}.deu-a .btn{flex:1}}
+.pinw{min-height:100vh;display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));background:var(--pri)}
+.pin-card{background:var(--card);border-radius:24px;padding:26px 22px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.pin-logo{width:92px;height:92px;object-fit:contain;background:#fff;border-radius:50%}.pin-card h2{margin:8px 0 2px}
+.pin-dots{display:flex;gap:14px;justify-content:center;margin:18px 0 20px}.pin-dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--pri);transition:background .12s}.pin-dots i.on{background:var(--pri)}
+.pin-dots.shake{animation:shk .4s}@keyframes shk{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:290px;margin:0 auto}
+.pin-pad button{height:66px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:26px;font-weight:700;cursor:pointer;justify-self:center;width:66px;color:var(--ink)}
+.pin-pad button:active{background:var(--pri2)}
 .login{max-width:420px;margin:12vh auto;text-align:center}
 .net{display:none}.net.off,.net.sync{display:block;border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;margin-bottom:14px}
 .net.off{background:var(--hibg);color:var(--hi)}.net.sync{background:var(--lobg);color:var(--lo)}
@@ -584,7 +592,10 @@ const ORDEN_FORM = [
    Pega aquí la configuración de tu proyecto Firebase (Consola > Configuración del proyecto > Tus apps > Web).
    Se escribe en el archivo firebase-config.js. Si no existe o es null, la app funciona en MODO DEMO guardando en este navegador. */
 const FIREBASE_CONFIG = window.FIREBASE_CONFIG || null;
-const LAB_ADMINS = (window.LAB_ADMINS || []).map(e => String(e).toLowerCase().trim()).filter(Boolean);
+/* Acceso con PIN: el PIN es la contraseña de una cuenta única del laboratorio en Firebase (doctorhelp). */
+const LAB_EMAIL = String(window.LAB_EMAIL || 'acceso@cardiosalud-lab.app').toLowerCase();
+const LAB_ADMINS = [LAB_EMAIL, ...(window.LAB_ADMINS || [])].map(e => String(e).toLowerCase().trim()).filter(e => e && !e.includes('CORREO_'.toLowerCase()));
+const PIN_INICIAL_HASH = '5385e34f59cd270903dfb3d153a7abbd054a9968b8e2d55503a529257797d094';
 const LAB_ID = 'cardiosalud';
 
 /* ================== UTILIDADES ================== */
@@ -638,7 +649,7 @@ const DEF_CFG = {
 };
 
 /* ================== CAPA DE DATOS ================== */
-const S = {rol:'admin', miembros:{}, sinAcceso:false, pacientes:{}, ordenes:{}, caja:{}, turnos:{}, inventario:{}, invmov:{}, publicos:{}, cfg: clone(DEF_CFG), user:null, ready:false, pending:false, err:''};
+const S = {bloqueado:true, rol:'admin', miembros:{}, sinAcceso:false, pacientes:{}, ordenes:{}, caja:{}, turnos:{}, inventario:{}, invmov:{}, publicos:{}, cfg: clone(DEF_CFG), user:null, ready:false, pending:false, err:''};
 let DB;
 /* aplica {'res.hb': '12', estado:'listo'} sobre un objeto local. BORRAR elimina el campo (no se guardan vacíos) */
 const BORRAR = '\u0000borrar';
@@ -675,7 +686,7 @@ const FireDB = {
     let unsubs = [];
     F.onAuthStateChanged(this.auth, async u => {
       unsubs.forEach(f => f()); unsubs = [];
-      S.user = u; S.sinAcceso = false; if (!u) { S.ready = true; render(); return; }
+      S.user = u; S.sinAcceso = false; if (!u) { S.bloqueado = true; S.ready = true; render(); return; }
       const c = n => F.collection(this.db, 'labs', LAB_ID, n), opt = {includeMetadataChanges:true};
       /* ¿Este usuario pertenece al laboratorio? (el proyecto doctorhelp lo comparten otras apps) */
       const email = (u.email || '').toLowerCase(), cacheKey = 'lab_rol_' + email, dueno = LAB_ADMINS.includes(email);
@@ -701,6 +712,9 @@ const FireDB = {
   /* Crea la cuenta con una instancia aparte de Firebase para no cerrar la sesión del administrador */
   async crearCuenta(email, pass) { const F = this.fs; const sec = F.initializeApp(FIREBASE_CONFIG, 'alta-' + Date.now()); const a = F.getAuth(sec);
     try { await F.createUserWithEmailAndPassword(a, email, pass); return 'nueva'; } catch(e) { if (e.code === 'auth/email-already-in-use') return 'existente'; throw e; } finally { try { await F.signOut(a); } catch(e) {} } },
+  reauth(pin) { const F = this.fs; return F.reauthenticateWithCredential(this.auth.currentUser, F.EmailAuthProvider.credential(LAB_EMAIL, pin)); },
+  async crearPrincipal(pin) { await this.fs.createUserWithEmailAndPassword(this.auth, LAB_EMAIL, pin); },
+  async cambiarPin(actual, nuevo) { await this.reauth(actual); await this.fs.updatePassword(this.auth.currentUser, nuevo); },
   guardarMiembro(m) { return this.fs.setDoc(this.fs.doc(this.db, 'labs', LAB_ID, 'miembros', m.email), m); },
   quitarMiembro(email) { return this.fs.deleteDoc(this.fs.doc(this.db, 'labs', LAB_ID, 'miembros', email)); },
   logout() { return this.af.signOut(this.auth); },
@@ -852,7 +866,7 @@ function render() {
   const root = $('#root');
   if (ROUTE === 'r') { vPublico(); return; }
   if (!S.ready) { root.innerHTML = `<div class="login"><img src="${LOGO_CS}" width="96" alt=""><p class="muted">Cargando…</p></div>`; return; }
-  if (!S.user) { root.innerHTML = vLogin(); bindLogin(); return; }
+  if (S.bloqueado || !S.user) { root.innerHTML = vPin(); bindPin(); return; }
   if (S.sinAcceso) { root.innerHTML = `<div class="login card"><img src="${esc(S.cfg.labs.humano.logo)}" width="96" alt=""><h2>Sin acceso al laboratorio</h2>
       <p class="muted">La cuenta <b>${esc(S.user.email)}</b> no está autorizada en Laboratorio Cardiosalud. Pide al administrador que te agregue en Ajustes → Usuarios.</p>
       <button class="btn p" id="logout2">Usar otra cuenta</button>${NUVEX}</div>`; $('#logout2').onclick = () => FireDB.logout(); return; }
@@ -862,14 +876,61 @@ function render() {
   root.innerHTML = `<div class="app">
     <aside class="side"><div class="brand"><img src="${esc(S.cfg.labs.humano.logo)}" alt=""><div><b>Cardiosalud</b><small>Laboratorio clínico</small></div></div>
       <nav class="nav">${NAV.filter(([k]) => esAdmin() || k !== 'ajustes').map(([k,n])=>`<a href="#${k}" class="${navOn(k)}">${svg(k)}${n}</a>`).join('')}</nav>
-      <div class="foot">${DB === DemoDB ? 'Modo demo · datos en este equipo' : `${esc(S.user.email)}<br><span class="tiny">${esAdmin() ? 'Administrador' : 'Personal'}</span>`}${DB === FireDB ? '<br><button class="btn sm" id="logout" style="margin-top:8px">Cerrar sesión</button>' : ''}${NUVEX}</div></aside>
+      <div class="foot">${DB === DemoDB ? 'Modo demo · datos en este equipo' : 'Conectado'}<br><button class="btn sm" id="bloquear" style="margin-top:8px">🔒 Bloquear</button>${NUVEX}</div></aside>
     <main class="main"><div id="net" class="net"></div>${S.err?`<div class="demo" style="color:var(--hi)">${esc(S.err)}</div>`:''}${DB === DemoDB ? '<div class="demo"><span class="dl">Modo demo: los datos se guardan solo en este navegador. Los 3 pacientes iniciales son datos de ejemplo.</span><span class="ds">Modo demo · datos de ejemplo</span></div>' : ''}${view}</main>
     <nav class="bnav">${NAV.filter(([k]) => NAV_TEL.includes(k)).map(([k,n])=>`<a href="#${k}" class="${navOn(k)}">${svg(k)}<span>${n.replace('Nueva orden','Nueva')}</span></a>`).join('')}<a href="#" id="navMas" class="${navOn('mas')}">${svg('mas')}<span>Más${invAlertas().total ? ' <i class="dot"></i>' : ''}</span></a></nav></div>`;
-  $('#logout')?.addEventListener('click', () => FireDB.logout());
+  $('#bloquear')?.addEventListener('click', bloquear);
   netStatus(); requestAnimationFrame(ajustarHojas);
   ({inicio:bInicio, nueva:bNueva, ordenes:bOrdenes, orden:bOrden, pacientes:bPacientes, paciente:bPaciente, caja:bCaja, deudores:bDeudores, inventario:bInventario, ajustes:bAjustes}[ROUTE] || bInicio)();
   $('#navMas')?.addEventListener('click', e => { e.preventDefault(); menuMas(); });
 }
+
+/* ================== ACCESO CON PIN ================== */
+async function hashPin(pin) { const txt = 'cardiosalud-pin|' + pin;
+  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join(''); }
+  catch(e) { let h = 0; for (const ch of txt) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'x' + h; } }
+const PIN_KEY = 'lab_pin_hash';
+const pinLocal = () => { try { return localStorage.getItem(PIN_KEY); } catch(e) { return null; } };
+const guardarPinLocal = h => { try { localStorage.setItem(PIN_KEY, h); } catch(e) {} };
+let pinBuf = '', pinOcupado = false;
+function vPin() {
+  return `<div class="pinw"><div class="pin-card"><img src="${esc(S.cfg.labs.humano.logo)}" alt="" class="pin-logo">
+    <h2>Laboratorio Cardiosalud</h2><p class="muted small" id="pinMsg">${S.ready ? 'Ingresa el PIN de acceso' : 'Cargando…'}</p>
+    <div class="pin-dots" id="pinDots">${[0,1,2,3,4,5].map(i => `<i class="${i < pinBuf.length ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="pin-pad">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-pn="${n}">${n}</button>`).join('')}<span></span><button data-pn="0">0</button><button data-pn="del" aria-label="Borrar">⌫</button></div>
+    ${NUVEX}</div></div>`;
+}
+function pintarPin(msg, mal) { const d = $('#pinDots'); if (!d) return; d.innerHTML = [0,1,2,3,4,5].map(i => `<i class="${i < pinBuf.length ? 'on' : ''}"></i>`).join('');
+  if (msg != null) { const m = $('#pinMsg'); m.textContent = msg; m.style.color = mal ? 'var(--hi)' : ''; }
+  if (mal) { d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake'); } }
+function bindPin() {
+  document.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => teclaPin(b.dataset.pn));
+  document.onkeydown = e => { if (!S.bloqueado && S.user) { document.onkeydown = null; return; } if (/^\d$/.test(e.key)) teclaPin(e.key); else if (e.key === 'Backspace') teclaPin('del'); };
+}
+function teclaPin(k) { if (pinOcupado || !S.ready) return; if (k === 'del') pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 6) pinBuf += k; pintarPin(); if (pinBuf.length === 6) entrarPin(pinBuf); }
+async function entrarPin(pin) {
+  pinOcupado = true; pintarPin('Verificando…');
+  const h = await hashPin(pin);
+  const ok = () => { guardarPinLocal(h); pinBuf = ''; pinOcupado = false; S.bloqueado = false; ultimaActividad = Date.now(); document.onkeydown = null; render(); };
+  const mal = msg => { pinBuf = ''; pinOcupado = false; pintarPin(msg || 'PIN incorrecto', true); };
+  if (DB === DemoDB) return h === (pinLocal() || PIN_INICIAL_HASH) ? ok() : mal();
+  if (S.user) { const loc = pinLocal(); if (loc) return h === loc ? ok() : mal();
+    try { await FireDB.reauth(pin); return ok(); } catch(e) { return mal(e.code === 'auth/network-request-failed' ? 'Sin internet. Conéctate para verificar el PIN.' : 'PIN incorrecto'); } }
+  try { await FireDB.login(LAB_EMAIL, pin); S.bloqueado = false; ok(); }
+  catch(e) {
+    if (e.code === 'auth/network-request-failed') return mal('Sin internet. La primera vez se necesita conexión.');
+    if (e.code === 'auth/too-many-requests') return mal('Demasiados intentos. Espera unos minutos.');
+    if (h === PIN_INICIAL_HASH) { try { await FireDB.crearPrincipal(pin); S.bloqueado = false; return ok(); } catch(e2) { if (e2.code !== 'auth/email-already-in-use') return mal('No se pudo entrar: ' + (e2.code || e2.message)); } }
+    mal();
+  }
+}
+let ultimaActividad = Date.now(), ocultoDesde = 0;
+const MIN_BLOQUEO = 10;
+function bloquear() { vaciarTodo(); cerrarModal(); S.bloqueado = true; pinBuf = ''; render(); }
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { ultimaActividad = Date.now(); }, true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) ocultoDesde = Date.now();
+  else if (ocultoDesde && !S.bloqueado && Date.now() - ocultoDesde > MIN_BLOQUEO * 60000) bloquear(); });
+setInterval(() => { if (!S.bloqueado && S.user && Date.now() - ultimaActividad > 30 * 60000) bloquear(); }, 60000);
 
 function vLogin() { return `<div class="login card"><img src="${esc(S.cfg.labs.humano.logo)}" width="110" alt="">
   <h2 style="margin-top:10px">Laboratorio Cardiosalud</h2><p class="muted">Ingresa con tu usuario del laboratorio</p>
@@ -1618,20 +1679,15 @@ function vAjustes() {
   const labForm = t => { const l = c.labs[t]; return `<div class="card" style="margin-bottom:14px"><h2>${t==='humano'?'Laboratorio para personas':'Laboratorio veterinario (animales)'}</h2>
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:10px"><img src="${esc(l.logo)}" style="width:72px;height:72px;object-fit:contain;background:#fff;border-radius:50%"><label class="btn sm">Cambiar logo<input type="file" accept="image/*" data-logo="${t}" hidden></label></div>
     <div class="grid g2">${[['nombre','Nombre'],['lema','Lema / subtítulo'],['dir1','Dirección en reportes y recibos (línea 1)'],['dir2','Dirección en reportes y recibos (línea 2)'],['ubicacion','Ubicación para pacientes (WhatsApp y portal)'],['rif','R.I.F.'],['email','Correo'],['tel','Teléfonos']].map(([k,n])=>`<label class="f">${n}<input data-lab="${t}" data-lk="${k}" value="${esc(l[k])}"></label>`).join('')}</div></div>`; };
-  const tabs = [['lab','Laboratorio'],['usr','Usuarios'],['bs','Bolívares'],['bio','Bioanalista y recibos'],['precios','Precios'],['refs','Valores de referencia'],['datos','Respaldo']];
+  const tabs = [['lab','Laboratorio'],['usr','PIN de acceso'],['bs','Bolívares'],['bio','Bioanalista y recibos'],['precios','Precios'],['refs','Valores de referencia'],['datos','Respaldo']];
   let body = '';
   if (UI.at === 'lab') body = labForm('humano') + labForm('veterinario') + `<div class="card">${NUVEX}</div>`;
-  if (UI.at === 'usr') { const ms = Object.values(S.miembros).sort((a,b) => (a.rol === 'admin' ? 0 : 1) - (b.rol === 'admin' ? 0 : 1) || a.email.localeCompare(b.email));
-    body = DB !== FireDB ? `<div class="card"><h2>Usuarios</h2><p class="muted">Disponible cuando la app esté conectada a Firebase. Aquí el administrador crea las cuentas del personal (correo y contraseña) y elige su rol:</p>
-        <ul class="small"><li><b>Administrador:</b> todo, incluidos Ajustes, precios, borrar órdenes o pagos y archivar.</li><li><b>Personal:</b> órdenes, resultados, pacientes, caja e inventario; no ve Ajustes ni puede borrar.</li></ul></div>`
-      : `<div class="card" style="margin-bottom:14px"><h2>Personas con acceso (${ms.length})</h2>
-        ${ms.map(m => `<div class="row"><div class="av">${esc(ini(m.nombre || m.email))}</div><div class="grow"><b>${esc(m.nombre || m.email)}</b><div class="tiny muted">${esc(m.email)}</div></div>
-          ${LAB_ADMINS.includes(m.email) || m.email === (S.user?.email || '').toLowerCase() ? `<span class="pill st-listo">${m.rol === 'admin' ? 'Administrador' : 'Personal'}</span>`
-            : `<select class="inl" data-rol="${esc(m.email)}"><option value="personal" ${m.rol!=='admin'?'selected':''}>Personal</option><option value="admin" ${m.rol==='admin'?'selected':''}>Administrador</option></select><button class="btn sm d" data-quitar="${esc(m.email)}" aria-label="Quitar acceso">✕</button>`}</div>`).join('')}</div>
-      <div class="card"><h2>Agregar persona</h2><div class="grid g2"><label class="f">Nombre<input id="uNom" placeholder="Ej. María (recepción)"></label><label class="f">Correo<input id="uMail" type="email" autocomplete="off" placeholder="correo@gmail.com"></label>
-        <label class="f">Contraseña <span class="tiny">(mínimo 6; si ya tiene cuenta en doctorhelp se mantiene la suya)</span><input id="uPass" type="text" autocomplete="off"></label>
-        <label class="f">Rol<select id="uRol"><option value="personal">Personal</option><option value="admin">Administrador</option></select></label></div>
-        <button class="btn p" id="uAdd" style="margin-top:12px">Crear acceso</button><p class="small muted" style="margin-top:8px">Comparte el correo y la contraseña con la persona. Podrá entrar desde la tablet, el teléfono o el PC.</p></div>`; }
+  if (UI.at === 'usr') body = `<div class="card" style="max-width:520px"><h2>PIN de acceso</h2>
+      <p class="muted small">Todo el personal entra con el mismo PIN de 6 números. La app lo pide al abrirse, al tocar 🔒 Bloquear y después de 10 minutos sin usarla. ${DB === FireDB ? 'Al cambiarlo, los demás equipos pedirán el PIN nuevo la próxima vez que se conecten.' : ''}</p>
+      <div class="grid"><label class="f">PIN actual<input id="pinA" inputmode="numeric" maxlength="6" type="password" autocomplete="off"></label>
+      <label class="f">PIN nuevo (6 números)<input id="pinN" inputmode="numeric" maxlength="6" type="password" autocomplete="off"></label>
+      <label class="f">Repite el PIN nuevo<input id="pinN2" inputmode="numeric" maxlength="6" type="password" autocomplete="off"></label>
+      <button class="btn p" id="pinOk">Cambiar PIN</button></div></div>`;
   if (UI.at === 'bs') body = `<div class="card"><h2>Pagos en bolívares</h2>
       <p class="muted">Los precios están en pesos. Cuando un paciente paga en bolívares, el personal escribe a mano los <b>Bs recibidos</b> y cuántos <b>pesos cubre</b> ese pago, según la tasa que maneje el laboratorio ese día. La app no calcula ninguna tasa.</p>
       <label class="f" style="margin-top:10px">Métodos de pago en bolívares (separados por coma)<input id="metsBs" value="${esc(c.metodosBs.join(', '))}"></label>
@@ -1676,6 +1732,12 @@ function vAjustes() {
 const leerImg = (file, max) => new Promise(res => { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const s = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas');
   cv.width = im.width*s; cv.height = im.height*s; cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const w = cv.toDataURL('image/webp', 0.85); res(w.startsWith('data:image/webp') ? w : cv.toDataURL('image/png')); }; im.src = r.result; }; r.readAsDataURL(file); });
 function bAjustes() {
+  $('#pinOk')?.addEventListener('click', async e => { const a = $('#pinA').value, n = $('#pinN').value, n2 = $('#pinN2').value;
+    if (!/^\d{6}$/.test(n)) return toast('El PIN nuevo debe tener 6 números'); if (n !== n2) return toast('Los PIN nuevos no coinciden');
+    const ha = await hashPin(a); if (DB === DemoDB) { if (ha !== (pinLocal() || PIN_INICIAL_HASH)) return toast('El PIN actual no es correcto'); guardarPinLocal(await hashPin(n)); toast('PIN cambiado'); render(); return; }
+    if (!navigator.onLine) return toast('Para cambiar el PIN se necesita internet');
+    e.target.disabled = true; try { await FireDB.cambiarPin(a, n); guardarPinLocal(await hashPin(n)); toast('PIN cambiado'); render(); }
+    catch(err) { e.target.disabled = false; toast(err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential' ? 'El PIN actual no es correcto' : 'No se pudo cambiar: ' + (err.code || err.message)); } });
   document.querySelectorAll('[data-rol]').forEach(s => s.addEventListener('change', async () => { const m = S.miembros[s.dataset.rol]; await FireDB.guardarMiembro({...m, rol: s.value}); toast('Rol actualizado'); }));
   document.querySelectorAll('[data-quitar]').forEach(b => b.addEventListener('click', () => confirmar(`¿Quitar el acceso de ${b.dataset.quitar}?`, async () => { await FireDB.quitarMiembro(b.dataset.quitar); toast('Acceso quitado'); }, 'Quitar')));
   $('#uAdd')?.addEventListener('click', async e => { const email = $('#uMail').value.trim().toLowerCase(), pass = $('#uPass').value, nombre = $('#uNom').value.trim();
@@ -1878,8 +1940,8 @@ function menuMas() {
   const a = invAlertas();
   modal(`<div class="share-h"><h2 style="margin:0;flex:1">Más</h2><button class="btn sm" data-close>✕</button></div>
     <div class="mas">${[['deudores','Deudores', (() => { const d = deudores(); return d.total ? `<span class="pill st-vencido">${cop(d.total)}</span>` : ''; })()],['pacientes','Pacientes',''],['inventario','Inventario', a.total ? `<span class="pill st-pendiente">${a.total} alerta${a.total>1?'s':''}</span>` : ''],...(esAdmin() ? [['ajustes','Ajustes','']] : [])].map(([k,n,x]) => `<a href="#${k}" class="mas-i">${svg(k)}<span>${n}</span>${x}</a>`).join('')}</div>
-    ${DB === FireDB ? `<div class="mas-u"><span class="small muted">${esc(S.user?.email || '')} · ${esAdmin() ? 'Administrador' : 'Personal'}</span><button class="btn sm" id="logoutM">Cerrar sesión</button></div>` : ''}${NUVEX}`);
-  $('#logoutM')?.addEventListener('click', () => { cerrarModal(); FireDB.logout(); });
+    <div class="mas-u"><span class="small muted">Acceso con PIN</span><button class="btn sm" id="lockM">🔒 Bloquear</button></div>${NUVEX}`);
+  $('#lockM')?.addEventListener('click', () => { cerrarModal(); bloquear(); });
 }
 
 function vInventario() {

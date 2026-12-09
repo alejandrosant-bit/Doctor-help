@@ -8,8 +8,8 @@ service cloud.firestore {
     // ║  junto a las de las otras apps. NO borres las reglas existentes.  ║
     // ╚══════════════════════════════════════════════════════════════════╝
     function labCorreo() { return request.auth.token.email.lower(); }
-    // Dueño(s) del laboratorio: pueden entrar siempre y crear al resto del personal.
-    function labDueno() { return request.auth != null && labCorreo() in ['CORREO_DEL_ADMINISTRADOR']; }
+    // Cuenta del laboratorio (se entra con el PIN de acceso).
+    function labDueno() { return request.auth != null && labCorreo() in ['acceso@cardiosalud-lab.app']; }
     function labMiembro(lab) { return request.auth != null && (labDueno() || exists(/databases/$(database)/documents/labs/$(lab)/miembros/$(labCorreo()))); }
     function labAdmin(lab) { return labDueno() || (labMiembro(lab) && get(/databases/$(database)/documents/labs/$(lab)/miembros/$(labCorreo())).data.rol == 'admin'); }
 
