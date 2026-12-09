@@ -819,6 +819,7 @@ const esPerfilAnimal = perfil => !['adulto', 'neonato'].includes(perfil);
 const camposDe = (p, o) => p.f.filter(f => !f.soloAnimal || esPerfilAnimal(o.perfil));
 const edadTxt = p => {
   if (!p) return '';
+  if (p.fnac && p.fnac >= hoyISO() && !+p.ea && !+p.em && !+p.ed) return '';
   if (p.fnac) { const a = new Date(p.fnac+'T12:00'), h = new Date(); let y = h.getFullYear()-a.getFullYear(), m = h.getMonth()-a.getMonth(), d = h.getDate()-a.getDate();
     if (d < 0) { m--; d += 30; } if (m < 0) { y--; m += 12; }
     return y > 0 ? `${y} año${y!==1?'s':''}${y<3&&m?` ${m} m`:''}` : m > 0 ? `${m} mes${m!==1?'es':''}${d?` ${d} d`:''}` : `${d} día${d!==1?'s':''}`; }

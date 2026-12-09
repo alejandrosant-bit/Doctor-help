@@ -1,6 +1,6 @@
 /* Service worker: hace que la app abra y funcione sin internet.
    La versión cambia sola en cada compilación, así los equipos reciben la actualización. */
-const VERSION = '6d63f4b7e6';
+const VERSION = '884dc1b877';
 const CACHE = 'labcardio-' + VERSION;
 const ARCHIVOS = ["./", "index.html", "firebase.js", "html2canvas.min.js", "firebase-config.js", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png", "apple-touch-icon.png", "favicon.png", "fonts/figtree-latin-400-normal.woff2", "fonts/figtree-latin-500-normal.woff2", "fonts/figtree-latin-600-normal.woff2", "fonts/figtree-latin-700-normal.woff2", "fonts/figtree-latin-800-normal.woff2"];
 const ESENCIALES = ["./", "index.html", "firebase.js", "firebase-config.js", "manifest.json", "icon-192.png"];
@@ -22,6 +22,12 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || url.origin !== location.origin) return; // Firestore y Auth los maneja Firebase con su propia caché
 
   // Páginas: primero la red (para recibir actualizaciones), si no hay internet o tarda >3 s, la copia guardada.
+  // La configuración de Firebase: siempre la más reciente si hay internet (así ningún teléfono se queda con una copia vieja).
+  if (url.pathname.endsWith('/firebase-config.js')) {
+    e.respondWith(fetch(req, {cache: 'no-store'}).then(r => { if (r.ok) caches.open(CACHE).then(c => c.put('firebase-config.js', r.clone())); return r.clone(); })
+      .catch(async () => (await caches.match('firebase-config.js')) || Response.error()));
+    return;
+  }
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
