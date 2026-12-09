@@ -234,12 +234,20 @@ select.inl,input.inl{width:auto;min-height:36px;padding:4px 8px;display:inline-b
 .sh-firma{margin-top:26px;display:flex;justify-content:flex-end;break-inside:avoid}.sh-firma div{text-align:center;font-size:12px}.sh-firma img{width:200px;display:block}
 .sh-foot{margin-top:16px;border-top:1px solid #ccc;padding-top:6px;font-size:10.5px;color:#666;display:flex;justify-content:space-between}
 #print{display:none}
-@media print{@page{size:letter;margin:10mm}body{background:#fff}.app,.bnav,.modal,.toast{display:none!important}#print{display:block}
- #print .sheet{box-shadow:none;padding:0;max-width:none}#print .sheet+.sheet{break-before:page;margin-top:0}}
+@media print{body{background:#fff}.app,.bnav,.modal,.toast{display:none!important}#print{display:block}
+ #print .sheet{box-shadow:none;padding:0;max-width:none}#print .sheet+.sheet{break-before:page;margin-top:0}
+ #print .sheet.pg{padding:22px 30px;margin:0;overflow:hidden}#print .sheet.pg+.sheet.pg{break-before:page}}
+.pg-meas{position:absolute;left:-99999px;top:0;visibility:hidden}
+.sheet.pg{max-width:none;padding:22px 30px;box-sizing:border-box;overflow:hidden;position:relative;box-shadow:none}
+.sh-mini{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:2px solid #0e6b5e;padding-bottom:4px;font-size:11.5px}.sh-mini b{color:#0e6b5e;font-size:13px;white-space:nowrap}.sh-mini span{text-align:right}
+.pg-num{position:absolute;right:30px;bottom:6px;font-size:10px;color:#777}
+.pg-media .sh-head img{width:62px;height:62px}.pg-media .sh-head{padding-bottom:5px}.pg-media .sh-head .lab b{font-size:17px}.pg-media .sh-head .lab div{font-size:11px}
+.pg-media .sh-pac{padding:5px 0;font-size:12px}.pg-media .sh-sec{margin-top:7px}.pg-media .sh-sec h4{padding:3px;font-size:13px}.pg-media .sh-sec td{padding:2.5px 6px}
+.pg-media .sh-firma{margin-top:8px}.pg-media .sh-firma img{width:150px}.pg-media .sh-qr.big img{width:120px;height:120px}.pg-media .sh-qr img{width:80px;height:80px}.pg-media .sh-foot{margin-top:6px;padding-top:4px}.pg-media .sh-obs{margin-top:6px}
 </style>
 
 <div id="root"></div>
-<div id="print"></div>
+<div id="print"></div><style id="pgcss">@media print{@page{size:8.5in 5.5in;margin:0}}</style>
 <div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -642,6 +650,7 @@ const DEF_CFG = {
   },
   bio: {nombre:'', cargo:'Bioanalista', firma: FIRMA},
   horario: 'Lunes a viernes 7:00 am - 12:00 m y 2:00 - 5:00 pm · Sábados 7:00 am - 2:00 pm · Domingos 9:00 am - 6:00 pm',
+  papel: 'media',
   notaRecibo: 'Los exámenes que ameritan ayuno requieren que el paciente esté en el laboratorio entre 7:00 y 8:30 de la mañana sin desayunar.',
   metodos: ['Efectivo','Nequi','Bancolombia','Transferencia'],
   metodosBs: ['Pago móvil','Transferencia Bs','Tarjeta (punto)'],
@@ -1248,7 +1257,7 @@ function reciboHTML(o) {
    ${o.desc?`<tr><td>Descuento</td><td style="text-align:right">- ${cop(o.desc)}</td></tr>`:''}
    <tr><td><b>TOTAL</b></td><td style="text-align:right"><b>${cop(total)}</b></td></tr>
    ${(o.pagos||[]).map(p=>`<tr><td>Abono ${fFecha(p.fecha)} · ${esc(p.metodo)}${p.moneda==='VES'?` · ${fBs(p.montoBs)} recibidos`:''}</td><td style="text-align:right">${cop(p.monto)}</td></tr>`).join('')}
-   <tr><td><b>SALDO</b></td><td style="text-align:right"><b>${cop(total-pg)}</b></td></tr>
+   <tr><td><b>SALDO</b></td><td style="text-align:right"><b>${cop(total-pg)}</b></td></tr></tbody></table></div>
    <div class="sh-obs"><b>NOTA:</b> ${esc(S.cfg.notaRecibo)}</div><div class="sh-foot"><span>${esc(S.cfg.horario)}</span><span>${esc(lab.tel)}</span></div></div>`;
 }
 /* ===== Reporte como imagen para WhatsApp ===== */
@@ -1300,7 +1309,47 @@ async function enviarImagenes(html, base, texto, waUrl) {
   $('#cpy')?.addEventListener('click', async () => { try { const png = await new Promise(async r => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); c.toBlob(r, 'image/png'); }; im.src = urls[0]; });
       await navigator.clipboard.write([new ClipboardItem({'image/png': png})]); toast('Imagen copiada: ahora abre el chat y pégala'); } catch(e) { toast('No se pudo copiar. Usa “Descargar imagen”.'); } });
 }
-function imprimir(html) { $('#print').innerHTML = html; try { window.print(); } catch(e) { toast('Tu navegador no permite imprimir desde aquí'); } }
+/* Impresión: hojas del tamaño elegido (media carta por defecto). Si el reporte no cabe, se parte en varias hojas repitiendo encabezado y datos del paciente. */
+const PAPELES = {media: {w: 816, h: 528, css: '8.5in 5.5in', n: 'Media carta (21,6 × 14 cm, horizontal)'}, carta: {w: 816, h: 1056, css: 'letter', n: 'Carta (21,6 × 27,9 cm)'}};
+const PG_PAD = 22;
+function paginar(html, clave) {
+  const P = PAPELES[clave] || PAPELES.media, lim = P.h - PG_PAD * 2 - 14, tmp = document.createElement('div'); tmp.innerHTML = html;
+  const meas = document.createElement('div'); meas.className = 'pg-meas'; document.body.appendChild(meas); const out = [];
+  const nueva = () => { const pg = document.createElement('div'); pg.className = `sheet pg pg-${clave}`; pg.style.width = P.w + 'px'; pg.style.height = (P.h - 2) + 'px'; pg.innerHTML = '<div class="pg-in"></div>'; meas.appendChild(pg); return pg; };
+  const cabe = pg => pg.firstChild.scrollHeight <= lim;
+  const hojas = [...tmp.children].filter(x => x.classList.contains('sheet')); if (!hojas.length) hojas.push(tmp);
+  for (const sh of hojas) {
+    const kids = [...sh.children], hd = sh.querySelector('.sh-head'), pc = sh.querySelector('.sh-pac'), celdas = pc ? [...pc.children] : [];
+    const mini = document.createElement('div'); mini.className = 'sh-mini'; mini.innerHTML = `<b></b><span></span>`;
+    mini.firstChild.textContent = hd?.querySelector('.lab b')?.textContent || ''; mini.lastChild.innerHTML = [celdas[0], celdas[3], celdas[1]].filter(Boolean).map(c => c.innerHTML).join(' &nbsp;·&nbsp; ');
+    const head = hd || pc ? [mini] : [];
+    let pg = nueva(), inn = pg.firstChild, propios = 0;
+    const cerrar = () => { out.push(pg); pg.remove(); pg = nueva(); inn = pg.firstChild; head.forEach(h => inn.appendChild(h.cloneNode(true))); propios = 0; };
+    for (const k of kids) {
+      inn.appendChild(k); if (cabe(pg)) { if (!k.matches('.sh-head,.sh-pac')) propios++; continue; }
+      inn.removeChild(k);
+      const filas = k.matches('.sh-sec') ? [...k.querySelectorAll('tbody > tr')] : [];
+      if (filas.length) {
+        let parte, tb;
+        const nuevaParte = cont => { parte = k.cloneNode(true); tb = parte.querySelector('tbody'); tb.innerHTML = ''; const h = parte.querySelector('h4'); if (cont && h) h.textContent += ' (continuación)'; inn.appendChild(parte); };
+        let ini = 0; while (ini < filas.length - 1 && filas[ini].classList.contains('subr')) ini++; const primeras = filas.slice(0, ini + 1);
+        nuevaParte(false); primeras.forEach(r => tb.appendChild(r)); if (!cabe(pg) && propios) { parte.remove(); cerrar(); nuevaParte(false); primeras.forEach(r => tb.appendChild(r)); } propios++;
+        for (const r of filas.slice(ini + 1)) { tb.appendChild(r); if (cabe(pg)) continue; tb.removeChild(r);
+          const llevar = []; while (tb.children.length > 1 && tb.lastElementChild.classList.contains('subr')) { const x = tb.lastElementChild; x.remove(); llevar.unshift(x); }
+          cerrar(); nuevaParte(true); llevar.forEach(x => tb.appendChild(x)); tb.appendChild(r); propios++; }
+      } else { if (k.matches('.sh-foot')) { inn.appendChild(k); if (pg.firstChild.scrollHeight <= lim + PG_PAD) continue; inn.removeChild(k); } if (propios) cerrar(); inn.appendChild(k); propios++; }
+    }
+    out.push(pg); pg.remove();
+  }
+  meas.remove();
+  if (out.length > 1) out.forEach((pg, i) => pg.insertAdjacentHTML('beforeend', `<div class="pg-num">Hoja ${i + 1} de ${out.length}</div>`));
+  return out.map(pg => pg.outerHTML).join('');
+}
+function imprimir(html, clave) { clave = clave || S.cfg.papel || 'media'; const P = PAPELES[clave] || PAPELES.media;
+  let st = document.getElementById('pgcss'); if (!st) { st = document.createElement('style'); st.id = 'pgcss'; document.head.appendChild(st); }
+  st.textContent = `@media print{@page{size:${P.css};margin:0}}`;
+  try { html = paginar(html, clave); } catch(e) { console.error(e); }
+  $('#print').innerHTML = html; try { window.print(); } catch(e) { toast('Tu navegador no permite imprimir desde aquí'); } }
 function modal(html) { $('#mbox').innerHTML = html; $('#modal').classList.add('on'); $('#modal').onclick = e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) cerrarModal(); }; }
 const cerrarModal = () => $('#modal').classList.remove('on');
 function confirmar(msg, ok, btn = 'Sí, continuar') { modal(`<h2>${esc(msg)}</h2><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Cancelar</button><button class="btn d" id="cok">${esc(btn)}</button></div>`);
@@ -1700,6 +1749,7 @@ function vAjustes() {
     <label class="f" style="margin-top:10px">Métodos de pago (separados por coma)<input id="mets" value="${esc(c.metodos.join(', '))}"></label>
     <label class="f" style="margin-top:10px">Categorías de gastos (separadas por coma)<input id="cats" value="${esc(c.catGastos.join(', '))}"></label>
     <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="portal" style="width:20px;min-height:20px" ${c.portal !== false ? 'checked' : ''}> Portal de resultados: poner código QR y enlace en los reportes validados</label>
+    <label class="f" style="margin-top:10px">Tamaño de hoja para imprimir<select id="papel">${Object.entries(PAPELES).map(([k, x]) => `<option value="${k}" ${(c.papel || 'media') === k ? 'selected' : ''}>${x.n}</option>`).join('')}</select></label>
     <label class="f" style="margin-top:10px">Dirección de la app para los enlaces <span class="tiny">(déjala vacía para usar la actual)</span><input id="purl" value="${esc(c.portalUrl || '')}" placeholder="https://laboratorio-cardiosalud.netlify.app/"></label>
     <label class="f" style="margin-top:10px">Avisar vencimiento de reactivos con (días de anticipación)<input id="invd" inputmode="numeric" value="${esc(c.invDias || 30)}"></label>
     <label class="f" style="margin-top:10px">ISI del reactivo de PT (para calcular INR)<input id="isi" inputmode="decimal" value="${esc(c.isi)}"></label>
@@ -1761,7 +1811,7 @@ function bAjustes() {
   $('#bfirma')?.addEventListener('change', async e => { if (!e.target.files[0]) return; c.bio.firma = await leerImg(e.target.files[0], 400); await save('Firma actualizada'); render(); });
   $('#qfirma')?.addEventListener('click', async () => { c.bio.firma = ''; await save(); render(); });
   $('#gbio')?.addEventListener('click', () => { c.bio.nombre = $('#bnom').value; c.bio.cargo = $('#bcar').value; c.horario = $('#hor').value; c.notaRecibo = $('#nrec').value;
-    c.metodos = $('#mets').value.split(',').map(s=>s.trim()).filter(Boolean); c.catGastos = $('#cats').value.split(',').map(s=>s.trim()).filter(Boolean); c.isi = toNum($('#isi').value) || 1; c.portal = $('#portal').checked; c.portalUrl = $('#purl').value.trim(); c.invDias = +$('#invd').value || 30; save(); });
+    c.metodos = $('#mets').value.split(',').map(s=>s.trim()).filter(Boolean); c.catGastos = $('#cats').value.split(',').map(s=>s.trim()).filter(Boolean); c.isi = toNum($('#isi').value) || 1; c.portal = $('#portal').checked; c.portalUrl = $('#purl').value.trim(); c.papel = $('#papel').value; c.invDias = +$('#invd').value || 30; save(); });
   document.querySelectorAll('[data-panimal]').forEach(i => i.addEventListener('change', () => { (c.preciosAnimal ??= {})[i.dataset.panimal] = +i.value.replace(/\D/g,''); save('Precio guardado'); }));
   document.querySelectorAll('[data-psola]').forEach(i => i.addEventListener('change', () => { (c.preciosSola ??= {})[i.dataset.psola] = +i.value.replace(/\D/g,''); save('Precio guardado'); }));
   document.querySelectorAll('[data-precio]').forEach(i => i.addEventListener('change', () => { const v = +i.value.replace(/\D/g,''); c.precios[i.dataset.precio] = v; save('Precio guardado'); }));
@@ -1847,7 +1897,7 @@ async function vPublico() {
     <div class="card pub-info">${lab.ubicacion ? `<div><b>Dónde estamos</b><span>${esc(lab.ubicacion)}</span></div>` : ''}<div><b>Horario de atención</b><span>${esc(S.cfg.horario).replace(/ · /g, '<br>')}</span></div><div><b>Teléfonos</b><span>${esc(lab.tel)}</span></div></div>
     <p class="tiny muted" style="text-align:center;margin:16px 0">Este documento es una copia digital de solo lectura. Ante cualquier duda, comunícate con el laboratorio.</p></div>`;
   ajustarHojas();
-  $('#pubPrt').onclick = () => imprimir(reporteHTML(o));
+  $('#pubPrt').onclick = () => imprimir(reporteHTML(o), 'carta');
   $('#pubImg').onclick = () => enviarImagenes(reporteHTML(o), nombreArchivo(`Resultados ${doc.pac.nombre} ${String(doc.o.num).padStart(4,'0')}`), `Resultados de ${lab.nombre}`, urlPortal(tk));
 }
 
