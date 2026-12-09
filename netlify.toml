@@ -1,0 +1,20 @@
+[build]
+  publish = "."
+
+# El service worker y la página nunca se guardan en caché del navegador,
+# así cada equipo recibe la versión nueva apenas se publica.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

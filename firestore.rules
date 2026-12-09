@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ╔══════════════════════════════════════════════════════════════════╗
+    // ║  LABORATORIO CARDIOSALUD — copia desde aquí…                      ║
+    // ║  Pega este bloque DENTRO de las reglas actuales de doctorhelp,    ║
+    // ║  junto a las de las otras apps. NO borres las reglas existentes.  ║
+    // ╚══════════════════════════════════════════════════════════════════╝
+    function labCorreo() { return request.auth.token.email.lower(); }
+    // Dueño(s) del laboratorio: pueden entrar siempre y crear al resto del personal.
+    function labDueno() { return request.auth != null && labCorreo() in ['CORREO_DEL_ADMINISTRADOR']; }
+    function labMiembro(lab) { return request.auth != null && (labDueno() || exists(/databases/$(database)/documents/labs/$(lab)/miembros/$(labCorreo()))); }
+    function labAdmin(lab) { return labDueno() || (labMiembro(lab) && get(/databases/$(database)/documents/labs/$(lab)/miembros/$(labCorreo())).data.rol == 'admin'); }
+
+    // Datos del laboratorio (pacientes, órdenes, caja, inventario…): solo su personal.
+    // Los usuarios de las otras apps de doctorhelp NO pueden verlos.
+    match /labs/{lab}/{col}/{id} {
+      allow read: if labMiembro(lab);
+      allow write: if labMiembro(lab) && !(col in ['miembros', 'meta']);
+    }
+    // Quién tiene acceso: lo ven los miembros, lo cambia solo un administrador.
+    match /labs/{lab}/miembros/{email} {
+      allow write: if labAdmin(lab);
+    }
+    // Configuración (precios, logos, tasa…): solo administradores la cambian.
+    // 'publico' (logo, nombre y firma) lo puede leer el portal de resultados.
+    match /labs/{lab}/meta/{doc} {
+      allow write: if labAdmin(lab);
+      allow get: if doc == 'publico';
+    }
+    // Portal de resultados: quien tenga el enlace/QR abre UN resultado. Nadie puede listar.
+    match /labs/{lab}/publicos/{token} {
+      allow get: if true;
+    }
+    // ╔══════════════════════════════════════════════════════════════════╗
+    // ║  …hasta aquí (LABORATORIO CARDIOSALUD)                            ║
+    // ╚══════════════════════════════════════════════════════════════════╝
+
+  }
+}
