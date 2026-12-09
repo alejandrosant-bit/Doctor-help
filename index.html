@@ -400,7 +400,9 @@ const PRUEBAS = [
   one('ferr','quim',0,num('ferr','Ferritina','ng/mL',null,{rt:'Niños: 7 - 140 · Hombres: 20 - 250 · Mujeres: 20 - 200'})),
 
   /* ---------- SEROLOGÍA ---------- */
-  one('dimd','sero',0,num('dimd','Dímero D','ng/mL',[0,200],{rt:'NEGATIVA < 200',nota:'Muestra en tubo de tiempos (citrato).'})),
+  one('dimd','elisa',0,num('dimd','Dímero D','ng/mL FEU',[0,500],{rt:'< 50 años: < 500 · ≥ 50 años: < edad × 10 ng/mL FEU', nota:'Muestra en tubo de tiempos (citrato).', miles:1,
+    /* Inserto del reactivo: menores de 50 años < 500 ng/mL FEU; 50 años o más < edad × 10 ng/mL FEU */
+    refEdad: a => a < 50 ? {r:[0,500], rt:'< 500 ng/mL FEU (menor de 50 años)'} : {r:[0, Math.floor(a) * 10], rt:`< ${(Math.floor(a) * 10).toLocaleString('es-CO')} ng/mL FEU (edad ${Math.floor(a)} años × 10)`}})),
   one('pcr','sero',0,num('pcr','Proteína C reactiva (cuantificada)','mg/L',[0,6],{rt:'NEGATIVA < 6',nota:'En procesos inflamatorios la PCR puede alcanzar niveles muy superiores al normal.'})),
   one('aso','sero',0,num('aso','A.S.T.O. (antiestreptolisina O)','U/mL',[0,200],{rt:'NEGATIVA < 200'})),
   one('fr','sero',0,num('fr','Factor reumatoideo (RA test cuantificado)','UI/mL',[0,8],{rt:'NEGATIVA < 8,0'})),
@@ -826,20 +828,23 @@ const edadTxt = p => {
   const parts = []; if (+p.ea) parts.push(`${p.ea} año${+p.ea!==1?'s':''}`); if (+p.em) parts.push(`${p.em} m`); if (+p.ed) parts.push(`${p.ed} d`);
   return parts.join(' ');
 };
+/* Edad en años del paciente de una orden (para valores de referencia que dependen de la edad, como el Dímero D). */
+const edadO = o => { const p = S.pacientes[o?.pacId] || o?.pac; if (!p || (!p.fnac && !+p.ea && !+p.em && !+p.ed)) return null; return p.fnac ? edadDias(p) / 365.25 : (+p.ea || 0) + (+p.em || 0) / 12 + (+p.ed || 0) / 365; };
 const edadDias = p => { if (p.fnac) return (Date.now() - new Date(p.fnac+'T12:00')) / 864e5; return (+p.ea||0)*365 + (+p.em||0)*30 + (+p.ed||0); };
 const ESPECIE_PERFIL = {canino:'canino', perro:'canino', bovino:'bovino', vaca:'bovino', vacuno:'bovino', bufalo:'bufalo', 'búfalo':'bufalo', equino:'equino', caballo:'equino'};
 const perfilDe = p => p.tipo === 'animal' ? (ESPECIE_PERFIL[(p.especie||'').toLowerCase().trim()] || 'otro') : (edadDias(p) <= 28 && (p.fnac || p.ea!=null || p.em || p.ed) && edadDias(p) > 0 ? 'neonato' : 'adulto');
 
-function refDe(f, perfil) {
+function refDe(f, perfil, edad) {
   const ov = S.cfg.refs[f.k + (f.r && !Array.isArray(f.r) ? '@'+perfil : '')];
   if (ov) return ov;
+  if (f.refEdad && edad != null && edad > 0) return f.refEdad(edad);
   let r = f.r; if (r && !Array.isArray(r)) r = r[perfil] || null;
   return {r, rt: f.rt || (r ? fmtR(r) : '')};
 }
 const refMax = f => { const r = f.r; if (!r) return 0; if (Array.isArray(r)) return r[1]; return Math.max(0, ...Object.values(r).filter(Boolean).map(x => x[1])); };
 /* "11.800" en glóbulos blancos = 11800 (punto de miles); en el resto el punto o la coma son decimales */
 function numDe(f, raw) { if (raw === '' || raw == null) return null; const s = String(raw).trim();
-  if (refMax(f) >= 1000 && /^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) return toNum(s.replace(/\./g, ''));
+  if ((refMax(f) >= 1000 || f.miles) && /^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) return toNum(s.replace(/\./g, ''));
   return toNum(s); }
 function valores(o) {
   const v = {};
@@ -851,11 +856,11 @@ function valores(o) {
   for (const id of o.pruebas) for (const f of PRUEBA[id]?.f || []) if (f.t === 'calc') { try { const x = f.c(v, S.cfg); v[f.k] = (x == null || !isFinite(x)) ? null : x; } catch(e) { v[f.k] = null; } }
   return v;
 }
-function bandera(f, val, perfil) {
+function bandera(f, val, perfil, edad) {
   if (val == null || val === '') return '';
   if (f.t === 'num' || f.t === 'calc') {
     if (f.hi != null && val >= f.hi) return 'H';
-    const {r} = refDe(f, perfil); if (!r) return '';
+    const {r} = refDe(f, perfil, edad); if (!r) return '';
     return val < r[0] ? 'L' : val > r[1] ? 'H' : '';
   }
   if (f.t === 'sel') { const s = String(val).toUpperCase();
@@ -1173,10 +1178,10 @@ function vOrden() {
    <div id="tabc">${UI.tab==='res' ? tabRes(o) : UI.tab==='pago' ? tabPago(o) : tabRep(o)}</div>`;
 }
 function campo(o, f, v) {
-  if (f.t === 'calc') { const fl = bandera(f, v[f.k], o.perfil), {rt} = refDe(f, o.perfil);
+  if (f.t === 'calc') { const fl = bandera(f, v[f.k], o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o));
     return `<div class="fld ${fl}" data-fk="${f.k}"><div class="lb"><span>${esc(f.n)}</span><span class="tiny muted">calculado</span></div><div class="rf">${esc(rt)} ${esc(f.u||'')}</div>
       <div class="in"><div class="calcv" data-calc="${f.k}">${v[f.k]==null?'—':fmtN(v[f.k])}</div><span class="u">${esc(f.u||'')}</span></div></div>`; }
-  const raw = o.res?.[f.k] ?? '', val = raw === '' ? (f.d ?? '') : raw, fl = bandera(f, f.t==='num'?numDe(f, val):val, o.perfil), {rt} = refDe(f, o.perfil), pv = previo(o, f.k);
+  const raw = o.res?.[f.k] ?? '', val = raw === '' ? (f.d ?? '') : raw, fl = bandera(f, f.t==='num'?numDe(f, val):val, o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o)), pv = previo(o, f.k);
   const head = `<div class="lb"><span>${esc(f.n)}</span>${fl?`<span class="flag ${fl}">${fl==='H'?'ALTO':fl==='L'?'BAJO':'POSITIVO'}</span>`:''}</div>${rt?`<div class="rf">Ref.: ${esc(rt)} ${f.t==='num'&&f.u?esc(f.u):''}</div>`:'<div class="rf">&nbsp;</div>'}`;
   const prev = pv ? `<div class="prev">Anterior (${fFecha(pv.f)}): ${esc(pv.v)}</div>` : '';
   let input;
@@ -1236,7 +1241,7 @@ function waTexto(o, conRes) {
   let m = `Hola${p.tipo==='animal'&&p.prop?' '+p.prop:' '+(p.nombre||'').split(' ')[0]}, le escribimos de ${lab.nombre}. Los resultados de ${p.tipo==='animal'?p.nombre:'su orden'} N° ${String(o.num).padStart(4,'0')} del ${fFecha(o.fecha)} ya están listos.`;
   if (conRes) { const v = valores(o); m += '\n';
     for (const id of o.pruebas) { const pr = PRUEBA[id]; if (!pr || pr.serv) continue; m += `\n*${pr.n}*`;
-      for (const f of camposDe(pr, o)) { const x = v[f.k]; if (x == null || x === '') continue; const fl = bandera(f, x, o.perfil); m += `\n• ${f.n}: ${typeof x === 'number' ? fmtN(x) : x} ${f.u||''}${fl==='H'?' ↑':fl==='L'?' ↓':''}`; } } }
+      for (const f of camposDe(pr, o)) { const x = v[f.k]; if (x == null || x === '') continue; const fl = bandera(f, x, o.perfil, edadO(o)); m += `\n• ${f.n}: ${typeof x === 'number' ? fmtN(x) : x} ${f.u||''}${fl==='H'?' ↑':fl==='L'?' ↓':''}`; } } }
   const saldo = totalOrden(o) - pagado(o); if (saldo > 0) m += `\n\nSaldo pendiente: ${cop(saldo)}.`;
   if (o.token && S.cfg.portal !== false) m += `\n\nVea sus resultados aquí: ${urlPortal(o.token)}`;
   if (lab.ubicacion) m += `\n\n📍 ${lab.ubicacion}`;
@@ -1260,7 +1265,7 @@ function reporteHTML(o, filtro, separar) {
   const filas = ps => ps.flatMap(p => { const out = []; let hayFila = false; const sub = (ps.length > 1 && p.f.length > 1) ? `<tr class="subr"><td colspan="4">${esc(p.n)}</td></tr>` : '';
     for (const f of camposDe(p, o)) { const x = v[f.k]; if (x == null || x === '') continue;
       if (f.sub && p.f.length > 3) out.push(`<tr class="subr"><td colspan="4">${esc(f.sub)}</td></tr>`);
-      const fl = bandera(f, x, o.perfil), {rt} = refDe(f, o.perfil), shown = typeof x === 'number' ? fmtN(x) : esc(x);
+      const fl = bandera(f, x, o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o)), shown = typeof x === 'number' ? fmtN(x) : esc(x);
       hayFila = true;
       if (f.t === 'area') out.push(`<tr><td><b>${esc(f.n)}:</b></td><td colspan="3">${esc(x).replace(/\n/g,'<br>')}</td></tr>`);
       else out.push(`<tr><td>${esc(f.n)}</td><td class="v ${fl}">${shown}${fl==='H'?' ↑':fl==='L'?' ↓':''}</td><td class="u">${esc(f.u||'')}</td><td class="rf">${esc(rt)}${f.u && rt ? `<span class="ru"> ${esc(f.u)}</span>` : ''}</td></tr>`); }
@@ -1433,7 +1438,7 @@ function bOrden() {
     DB.patch('ordenes', id, {numDia: v || BORRAR}); toast(rep ? `Ojo: el N° ${v} también lo tiene ${S.pacientes[rep.pacId]?.nombre || rep.pac?.nombre}` : 'N° del día guardado'); if (o.token && o.validado) publicar(ORD()); });
   const refrescar = () => { const o = ORD(), v = valores(o);
     for (const pid of o.pruebas) for (const f of PRUEBA[pid]?.f || []) { const el = document.querySelector(`[data-fk="${f.k}"]`); if (!el) continue;
-      const fl = bandera(f, v[f.k], o.perfil);
+      const fl = bandera(f, v[f.k], o.perfil, edadO(o));
       el.classList.remove('H','L','X'); if (fl) el.classList.add(fl);
       if (f.t === 'calc') el.querySelector('[data-calc]').textContent = v[f.k]==null?'—':fmtN(v[f.k]);
       else { const lb = el.querySelector('.lb'); lb.querySelector('.flag')?.remove(); if (fl) lb.insertAdjacentHTML('beforeend', `<span class="flag ${fl}">${fl==='H'?'ALTO':fl==='L'?'BAJO':'POSITIVO'}</span>`); } } };
@@ -1768,9 +1773,9 @@ function csvResultados(ords, pacs) {
   const filas = [['Fecha','Orden','Paciente','Cédula','Tipo','Especie','Propietario','Examen','Prueba','Resultado','Unidad','Referencia','Bandera'].join(';')];
   for (const o of ords) { const p = pacs[o.pacId] || S.pacientes[o.pacId] || o.pac || {}, v = valores(o);
     for (const id of o.pruebas) { const pr = PRUEBA[id]; if (!pr || pr.serv) continue;
-      for (const f of pr.f) { const x = v[f.k]; if (x == null || x === '') continue; const fl = bandera(f, x, o.perfil);
+      for (const f of pr.f) { const x = v[f.k]; if (x == null || x === '') continue; const fl = bandera(f, x, o.perfil, edadO(o));
         filas.push([fFecha(o.fecha), String(o.num).padStart(4,'0'), p.nombre, p.ced, p.tipo === 'animal' ? 'Animal' : 'Persona', p.especie, p.prop, pr.n, f.n,
-          typeof x === 'number' ? fmtN(x) : x, f.u, refDe(f, o.perfil).rt, fl === 'H' ? 'ALTO' : fl === 'L' ? 'BAJO' : fl === 'X' ? 'POSITIVO' : ''].map(q).join(';')); } } }
+          typeof x === 'number' ? fmtN(x) : x, f.u, refDe(f, o.perfil, edadO(o)).rt, fl === 'H' ? 'ALTO' : fl === 'L' ? 'BAJO' : fl === 'X' ? 'POSITIVO' : ''].map(q).join(';')); } } }
   return new Blob(['\ufeff' + filas.join('\r\n')], {type: 'text/csv;charset=utf-8'});
 }
 async function abrirRespaldo(file) {
