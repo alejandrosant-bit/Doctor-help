@@ -248,6 +248,17 @@ select.inl,input.inl{width:auto;min-height:36px;padding:4px 8px;display:inline-b
 .pg-body{display:flex;gap:16px;align-items:stretch}.pg-main{flex:1;min-width:0}.pg-side{width:190px;flex:none;display:flex;flex-direction:column;justify-content:flex-end}
 .pg-side .sh-firma{flex-direction:column;align-items:center;gap:10px;margin-top:0}.pg-side .sh-qr{flex-direction:column;text-align:center;margin:0;max-width:none;gap:4px;font-size:10px}.pg-side .sh-firma img{width:170px}
 .pg:has(.sh-prueba){outline:3px solid #0e6b5e;outline-offset:-3px}
+.sh-sec .ru{display:none}
+/* Estilo de impresión como su formato de Excel */
+.pg .sh-head{border-bottom:0}.pg .sh-head img{width:84px;height:84px}.pg .sh-head .lab b{display:none}.pg .sh-head .lab i{display:none}.pg .sh-head .lab div{font-size:12.5px;color:#111;font-weight:600}
+.pg .sh-pac{border-bottom:0;font-size:13px;text-transform:uppercase}.pg .sh-pac b{font-weight:800}
+.pg .sh-sec h4{background:none;color:#111;text-decoration:underline;font-size:14px;font-weight:800;padding:0;border-radius:0;margin:4px 0 2px}
+.pg .sh-sec th{color:#111;font-size:12.5px;font-weight:800;text-decoration:underline;border-bottom:0;text-align:left}
+.pg .sh-sec td{border-bottom:0;font-size:13px}.pg .sh-sec td:first-child{font-weight:800;text-transform:uppercase}
+.pg .sh-sec td.v{font-weight:600;color:#111}.pg .sh-sec td.v.H,.pg .sh-sec td.v.L,.pg .sh-sec td.v.X{color:#b00;font-weight:800}
+.pg .sh-sec td.rf{font-size:13px;color:#111;font-weight:700}.pg .sh-sec .u{display:none}.pg .sh-sec .ru{display:inline}
+.pg .sh-sec tr.subr td{text-decoration:underline;color:#111}
+.pg .sh-foot{border-top:0;color:#888}
 .pg-num{position:absolute;right:30px;bottom:6px;font-size:10px;color:#777}
 .pg .sh-head img{width:58px;height:58px}.pg .sh-head{padding-bottom:4px}.pg .sh-head .lab b{font-size:17px}.pg .sh-head .lab div{font-size:11px;line-height:1.25}
 .pg{line-height:1.2}.pg .sh-pac{padding:4px 0;font-size:12px;gap:1px 18px}.pg .sh-sec{margin-top:5px}.pg .sh-sec h4{padding:2px;font-size:13px;margin-bottom:3px}.pg .sh-sec th{padding:2px 6px}.pg .sh-sec td{padding:1.5px 6px}.pg .sh-sec tr.subr td{padding-top:4px}
@@ -255,7 +266,7 @@ select.inl,input.inl{width:auto;min-height:36px;padding:4px 8px;display:inline-b
 </style>
 
 <div id="root"></div>
-<div id="print"></div><style id="pgcss">@media print{@page{size:5.5in 8.5in;margin:0.4in}}</style>
+<div id="print"></div><style id="pgcss"></style>
 <div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -1244,13 +1255,13 @@ function reporteHTML(o, filtro, separar) {
       const fl = bandera(f, x, o.perfil), {rt} = refDe(f, o.perfil), shown = typeof x === 'number' ? fmtN(x) : esc(x);
       hayFila = true;
       if (f.t === 'area') out.push(`<tr><td><b>${esc(f.n)}:</b></td><td colspan="3">${esc(x).replace(/\n/g,'<br>')}</td></tr>`);
-      else out.push(`<tr><td>${esc(f.n)}</td><td class="v ${fl}">${shown}${fl==='H'?' ↑':fl==='L'?' ↓':''}</td><td>${esc(f.u||'')}</td><td class="rf">${esc(rt)}</td></tr>`); }
+      else out.push(`<tr><td>${esc(f.n)}</td><td class="v ${fl}">${shown}${fl==='H'?' ↑':fl==='L'?' ↓':''}</td><td class="u">${esc(f.u||'')}</td><td class="rf">${esc(rt)}${f.u && rt ? `<span class="ru"> ${esc(f.u)}</span>` : ''}</td></tr>`); }
     return hayFila ? [sub, ...out] : []; }).join('');
   const notas = [...new Set(o.pruebas.flatMap(id => (PRUEBA[id]?.f || []).filter(f => f.nota && v[f.k] != null && v[f.k] !== '').map(f => f.nota)))];
   const qrUrl = o.token && S.cfg.portal !== false ? urlPortal(o.token) : '', qr = qrUrl ? `<div class="sh-qr${qrUrl.length > 300 ? ' big' : ''}"><img src="${qrImg(qrUrl)}" alt="QR"><div><b>Resultados en línea</b><br>Escanee el código para ver o verificar este resultado.<br><span>Código: ${esc(o.token.slice(0,8).toUpperCase())}</span></div></div>` : '';
   const firma = `<div class="sh-firma">${qr}<div>${bio.firma?`<img src="${esc(bio.firma)}" alt="Firma">`:'<div style="height:60px"></div>'}<div style="border-top:1px solid #555;padding-top:3px">${esc(bio.nombre || '')} ${esc(bio.cargo || '')}</div></div></div>`;
   const pie = `<div class="sh-foot"><span>${esc(lab.nombre)} · ${esc(S.cfg.horario)}</span><span>Impreso ${fFecha(hoyISO())}</span></div>`;
-  const bloque = ([s, ps]) => { const f = filas(ps); return `<div class="sh-sec"><h4>${esc(SECCIONES[s].n)}</h4>${f ? `<table><thead><tr><th style="width:42%">PRUEBA</th><th>RESULTADO</th><th>UNIDAD</th><th>VALOR DE REFERENCIA</th></tr></thead><tbody>${f}</tbody></table>` : '<p class="sh-pend">Resultados pendientes.</p>'}</div>`; };
+  const bloque = ([s, ps]) => { const f = filas(ps); return `<div class="sh-sec"><h4>${esc(SECCIONES[s].n)}</h4>${f ? `<table><thead><tr><th style="width:42%">PRUEBA</th><th>RESULTADO</th><th class="u">UNIDAD</th><th>VALOR DE REFERENCIA</th></tr></thead><tbody>${f}</tbody></table>` : '<p class="sh-pend">Resultados pendientes.</p>'}</div>`; };
   const obs = o.obs || notas.length ? `<div class="sh-obs"><b>OBSERVACIONES:</b> ${esc(o.obs)} ${notas.map(esc).join(' ')}</div>` : '';
   const entries = Object.entries(secs);
   if (!entries.length) return `<div class="sheet">${cabecera(o)}${bloquePac(o)}<p class="sh-pend">No hay secciones seleccionadas.</p></div>`;
@@ -1318,7 +1329,7 @@ async function enviarImagenes(html, base, texto, waUrl) {
       await navigator.clipboard.write([new ClipboardItem({'image/png': png})]); toast('Imagen copiada: ahora abre el chat y pégala'); } catch(e) { toast('No se pudo copiar. Usa “Descargar imagen”.'); } });
 }
 /* Impresión: hojas del tamaño elegido (media carta por defecto). Si el reporte no cabe, se parte en varias hojas repitiendo encabezado y datos del paciente. */
-const PAPELES = {media: {w: 728, h: 440, css: '5.5in 8.5in', rot: true, n: 'Media carta vertical · reporte girado (como Excel)'}, mediah: {w: 728, h: 440, css: '8.5in 5.5in', n: 'Media carta horizontal'}, carta: {w: 739, h: 970, css: 'letter', n: 'Carta'}};
+const PAPELES = {media: {w: 728, h: 440, css: '', n: 'Media carta horizontal (como su formato de Excel)'}, mediav: {w: 728, h: 440, css: '5.5in 8.5in', rot: true, n: 'Media carta vertical · reporte girado'}, carta: {w: 739, h: 970, css: 'letter', n: 'Carta'}};
 /* Ajustes de impresión de ESTE equipo (cada PC e impresora es distinta). */
 const PIMP_KEY = 'lab_impresion';
 function pimp() { let x = {}; try { x = JSON.parse(localStorage.getItem(PIMP_KEY) || '{}'); } catch(e) {} return {papel: x.papel || S.cfg.papel || 'media', escala: +x.escala || 100, dx: +x.dx || 0, dy: +x.dy || 0}; }
@@ -1338,7 +1349,7 @@ function paginar(html, clave) {
     /* 1) ¿Cabe todo en una hoja reduciendo el tamaño? */
     Z = 1; let prueba = nueva(); prueba.firstChild.innerHTML = sh.innerHTML;
     /* Media carta horizontal: como su formato de siempre, resultados a la izquierda y firma + QR a la derecha. */
-    if (clave === 'media' || clave === 'mediah') { const inn0 = prueba.firstChild, fir = inn0.querySelector(':scope > .sh-firma'), cuerpo = [...inn0.children].filter(k => !k.matches('.sh-head,.sh-pac,.sh-foot,.sh-firma'));
+    if (clave === 'media' || clave === 'mediav') { const inn0 = prueba.firstChild, fir = inn0.querySelector(':scope > .sh-firma'), cuerpo = [...inn0.children].filter(k => !k.matches('.sh-head,.sh-pac,.sh-foot,.sh-firma'));
       if (fir && cuerpo.length) { const body = document.createElement('div'); body.className = 'pg-body'; body.innerHTML = '<div class="pg-main"></div><div class="pg-side"></div>';
         inn0.insertBefore(body, cuerpo[0]); cuerpo.forEach(k => body.firstChild.appendChild(k)); body.lastChild.appendChild(fir); } }
     for (let i = 0; i < 8 && !cabe(prueba); i++) { Z = Math.max(Z_MIN, Z * lim / alto(prueba) * 0.99); prueba.firstChild.style.zoom = Z; if (Z === Z_MIN) break; }
@@ -1372,7 +1383,7 @@ function paginar(html, clave) {
 }
 function imprimir(html, clave) { const cf = pimp(); clave = clave || cf.papel; const P = PAPELES[clave] || PAPELES.media; if (clave !== cf.papel) { cf.escala = 100; cf.dx = cf.dy = 0; }
   let st = document.getElementById('pgcss'); if (!st) { st = document.createElement('style'); st.id = 'pgcss'; document.head.appendChild(st); }
-  st.textContent = `@media print{@page{size:${P.css};margin:0.4in}}`;
+  st.textContent = P.css ? `@media print{@page{size:${P.css};margin:0.4in}}` : '';
   try { html = paginar(html, clave); } catch(e) { console.error(e); }
   const pr = $('#print'); pr.className = P.rot ? 'rot' : ''; pr.innerHTML = html; pr.style.zoom = cf.escala / 100; pr.style.paddingLeft = cf.dx + 'mm'; pr.style.paddingTop = cf.dy + 'mm';
   if (P.rot) pr.querySelectorAll(':scope > .sheet').forEach(s => { const w = document.createElement('div'); w.className = 'pgw'; s.before(w); w.appendChild(s); }); try { window.print(); } catch(e) { toast('Tu navegador no permite imprimir desde aquí'); } }
@@ -1382,7 +1393,7 @@ function configImpresion() {
     <label class="f">Hoja y orientación<select id="ci_p">${Object.entries(PAPELES).map(([k, x]) => `<option value="${k}" ${cf.papel === k ? 'selected' : ''}>${x.n}</option>`).join('')}</select></label>
     <label class="f" style="margin-top:10px">Tamaño del contenido: <b id="ci_ev">${cf.escala}%</b><input type="range" id="ci_e" min="40" max="200" step="5" value="${cf.escala}"></label>
     <div class="grid g2" style="margin-top:10px"><label class="f">Mover a la derecha (mm)<input id="ci_x" type="number" step="1" value="${cf.dx}"></label><label class="f">Mover hacia abajo (mm)<input id="ci_y" type="number" step="1" value="${cf.dy}"></label></div>
-    <p class="tiny muted" style="margin-top:8px">En la ventana de imprimir de Chrome: <b>Más ajustes → Tamaño del papel</b> igual al de la impresora (media carta / Statement), <b>Escala: Predeterminado</b> y sin <b>Encabezados y pies de página</b>.</p>
+    <p class="tiny muted" style="margin-top:8px">En la ventana de imprimir de Chrome (una sola vez): <b>Diseño: Horizontal</b>, y en <b>Más ajustes</b>: <b>Tamaño del papel: Statement</b> (media carta), <b>Márgenes: Predeterminado</b>, <b>Escala: Predeterminado</b> y desmarcar <b>Encabezados y pies de página</b>.</p>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px"><button class="btn" id="ci_r">Restablecer</button><button class="btn" id="ci_t">Imprimir hoja de prueba</button><button class="btn p" id="ci_ok">Guardar</button></div>`);
   const leer = () => ({papel: $('#ci_p').value, escala: +$('#ci_e').value, dx: +$('#ci_x').value || 0, dy: +$('#ci_y').value || 0});
   $('#ci_e').oninput = () => { $('#ci_ev').textContent = $('#ci_e').value + '%'; };
@@ -1393,7 +1404,7 @@ function configImpresion() {
 function hojaPrueba() {
   const filas = Array.from({length: 18}, (_, i) => `<tr><td>Prueba ${i + 1}</td><td class="v">${(i * 7) % 50 + 5}</td><td>mg/dL</td><td class="rf">10 - 40</td></tr>`).join('');
   return `<div class="sheet"><div class="sh-head"><img src="${esc(S.cfg.labs.humano.logo)}" alt=""><div class="lab sh-prueba"><b>HOJA DE PRUEBA</b><div>Si ves este texto, el marco verde completo y la firma a la derecha, la impresión está bien.</div></div></div>
-    <div class="sh-sec"><h4>EJEMPLO DE RESULTADOS</h4><table><thead><tr><th style="width:42%">PRUEBA</th><th>RESULTADO</th><th>UNIDAD</th><th>VALOR DE REFERENCIA</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <div class="sh-sec"><h4>EJEMPLO DE RESULTADOS</h4><table><thead><tr><th style="width:42%">PRUEBA</th><th>RESULTADO</th><th class="u">UNIDAD</th><th>VALOR DE REFERENCIA</th></tr></thead><tbody>${filas}</tbody></table></div>
     <div class="sh-firma"><div><div style="height:60px"></div><div style="border-top:1px solid #555;padding-top:3px">Firma</div></div></div><div class="sh-foot"><span>Esquina inferior</span><span>Fin de la hoja ✓</span></div></div>`;
 }
 function modal(html) { $('#mbox').innerHTML = html; $('#modal').classList.add('on'); $('#modal').onclick = e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) cerrarModal(); }; }
