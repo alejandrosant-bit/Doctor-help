@@ -240,6 +240,8 @@ select.inl,input.inl{width:auto;min-height:36px;padding:4px 8px;display:inline-b
 .pg-meas{position:absolute;left:-99999px;top:0;visibility:hidden}
 .sheet.pg{max-width:none;padding:4px;box-sizing:border-box;overflow:hidden;position:relative;box-shadow:none}
 .sh-mini{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:2px solid #0e6b5e;padding-bottom:4px;font-size:11.5px}.sh-mini b{color:#0e6b5e;font-size:13px;white-space:nowrap}.sh-mini span{text-align:right}
+.pg-body{display:flex;gap:16px;align-items:stretch}.pg-main{flex:1;min-width:0}.pg-side{width:190px;flex:none;display:flex;flex-direction:column;justify-content:flex-end}
+.pg-side .sh-firma{flex-direction:column;align-items:center;gap:10px;margin-top:0}.pg-side .sh-qr{flex-direction:column;text-align:center;margin:0;max-width:none;gap:4px;font-size:10px}.pg-side .sh-firma img{width:170px}
 .pg-num{position:absolute;right:30px;bottom:6px;font-size:10px;color:#777}
 .pg .sh-head img{width:58px;height:58px}.pg .sh-head{padding-bottom:4px}.pg .sh-head .lab b{font-size:17px}.pg .sh-head .lab div{font-size:11px;line-height:1.25}
 .pg{line-height:1.2}.pg .sh-pac{padding:4px 0;font-size:12px;gap:1px 18px}.pg .sh-sec{margin-top:5px}.pg .sh-sec h4{padding:2px;font-size:13px;margin-bottom:3px}.pg .sh-sec th{padding:2px 6px}.pg .sh-sec td{padding:1.5px 6px}.pg .sh-sec tr.subr td{padding-top:4px}
@@ -1325,6 +1327,10 @@ function paginar(html, clave) {
   for (const sh of hojas) {
     /* 1) ¿Cabe todo en una hoja reduciendo el tamaño? */
     Z = 1; let prueba = nueva(); prueba.firstChild.innerHTML = sh.innerHTML;
+    /* Media carta horizontal: como su formato de siempre, resultados a la izquierda y firma + QR a la derecha. */
+    if (clave === 'media') { const inn0 = prueba.firstChild, fir = inn0.querySelector(':scope > .sh-firma'), cuerpo = [...inn0.children].filter(k => !k.matches('.sh-head,.sh-pac,.sh-foot,.sh-firma'));
+      if (fir && cuerpo.length) { const body = document.createElement('div'); body.className = 'pg-body'; body.innerHTML = '<div class="pg-main"></div><div class="pg-side"></div>';
+        inn0.insertBefore(body, cuerpo[0]); cuerpo.forEach(k => body.firstChild.appendChild(k)); body.lastChild.appendChild(fir); } }
     for (let i = 0; i < 8 && !cabe(prueba); i++) { Z = Math.max(Z_MIN, Z * lim / alto(prueba) * 0.99); prueba.firstChild.style.zoom = Z; if (Z === Z_MIN) break; }
     if (cabe(prueba)) { out.push(prueba); prueba.remove(); continue; }
     prueba.remove(); Z = Z_MIN;

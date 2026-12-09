@@ -1,6 +1,6 @@
 /* Service worker: hace que la app abra y funcione sin internet.
    La versión cambia sola en cada compilación, así los equipos reciben la actualización. */
-const VERSION = '686a63384b';
+const VERSION = '528f200ba9';
 const CACHE = 'labcardio-' + VERSION;
 const ARCHIVOS = ["./", "index.html", "firebase.js", "html2canvas.min.js", "firebase-config.js", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png", "apple-touch-icon.png", "favicon.png", "fonts/figtree-latin-400-normal.woff2", "fonts/figtree-latin-500-normal.woff2", "fonts/figtree-latin-600-normal.woff2", "fonts/figtree-latin-700-normal.woff2", "fonts/figtree-latin-800-normal.woff2"];
 
