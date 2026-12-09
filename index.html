@@ -236,9 +236,9 @@ select.inl,input.inl{width:auto;min-height:36px;padding:4px 8px;display:inline-b
 #print{display:none}
 @media print{body{background:#fff}.app,.bnav,.modal,.toast{display:none!important}#print{display:block}
  #print .sheet{box-shadow:none;padding:0;max-width:none}#print .sheet+.sheet{break-before:page;margin-top:0}
- #print .sheet.pg{padding:22px 30px;margin:0;overflow:hidden}#print .sheet.pg+.sheet.pg{break-before:page}}
+ #print .sheet.pg{padding:4px;margin:0;overflow:hidden}#print .sheet.pg+.sheet.pg{break-before:page}}
 .pg-meas{position:absolute;left:-99999px;top:0;visibility:hidden}
-.sheet.pg{max-width:none;padding:22px 30px;box-sizing:border-box;overflow:hidden;position:relative;box-shadow:none}
+.sheet.pg{max-width:none;padding:4px;box-sizing:border-box;overflow:hidden;position:relative;box-shadow:none}
 .sh-mini{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:2px solid #0e6b5e;padding-bottom:4px;font-size:11.5px}.sh-mini b{color:#0e6b5e;font-size:13px;white-space:nowrap}.sh-mini span{text-align:right}
 .pg-num{position:absolute;right:30px;bottom:6px;font-size:10px;color:#777}
 .pg-media .sh-head img{width:62px;height:62px}.pg-media .sh-head{padding-bottom:5px}.pg-media .sh-head .lab b{font-size:17px}.pg-media .sh-head .lab div{font-size:11px}
@@ -247,7 +247,7 @@ select.inl,input.inl{width:auto;min-height:36px;padding:4px 8px;display:inline-b
 </style>
 
 <div id="root"></div>
-<div id="print"></div><style id="pgcss">@media print{@page{size:8.5in 5.5in;margin:0}}</style>
+<div id="print"></div><style id="pgcss">@media print{@page{size:8.5in 5.5in;margin:0.4in}}</style>
 <div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -1310,15 +1310,25 @@ async function enviarImagenes(html, base, texto, waUrl) {
       await navigator.clipboard.write([new ClipboardItem({'image/png': png})]); toast('Imagen copiada: ahora abre el chat y pégala'); } catch(e) { toast('No se pudo copiar. Usa “Descargar imagen”.'); } });
 }
 /* Impresión: hojas del tamaño elegido (media carta por defecto). Si el reporte no cabe, se parte en varias hojas repitiendo encabezado y datos del paciente. */
-const PAPELES = {media: {w: 816, h: 528, css: '8.5in 5.5in', n: 'Media carta (21,6 × 14 cm, horizontal)'}, carta: {w: 816, h: 1056, css: 'letter', n: 'Carta (21,6 × 27,9 cm)'}};
-const PG_PAD = 22;
+const PAPELES = {media: {w: 739, h: 446, css: '8.5in 5.5in', n: 'Media carta (21,6 × 14 cm, horizontal)'}, carta: {w: 739, h: 970, css: 'letter', n: 'Carta (21,6 × 27,9 cm)'}};
+/* Márgenes de 1 cm en la hoja: funciona igual aunque el navegador ponga sus propios márgenes.
+   Cada reporte se reduce hasta caber en UNA hoja; solo si quedaría demasiado pequeño se parte en varias. */
+const PG_PAD = 4, Z_MIN = 0.5;
 function paginar(html, clave) {
-  const P = PAPELES[clave] || PAPELES.media, lim = P.h - PG_PAD * 2 - 14, tmp = document.createElement('div'); tmp.innerHTML = html;
+  const P = PAPELES[clave] || PAPELES.media, lim = P.h - PG_PAD * 2, tmp = document.createElement('div'); tmp.innerHTML = html;
   const meas = document.createElement('div'); meas.className = 'pg-meas'; document.body.appendChild(meas); const out = [];
-  const nueva = () => { const pg = document.createElement('div'); pg.className = `sheet pg pg-${clave}`; pg.style.width = P.w + 'px'; pg.style.height = (P.h - 2) + 'px'; pg.innerHTML = '<div class="pg-in"></div>'; meas.appendChild(pg); return pg; };
-  const cabe = pg => pg.firstChild.scrollHeight <= lim;
+  let Z = 1;
+  const nueva = () => { const pg = document.createElement('div'); pg.className = `sheet pg pg-${clave}`; pg.style.width = P.w + 'px'; pg.style.height = P.h + 'px'; pg.innerHTML = '<div class="pg-in"></div>'; pg.firstChild.style.zoom = Z; meas.appendChild(pg); return pg; };
+  const alto = pg => pg.firstChild.getBoundingClientRect().height;
+  const cabe = pg => alto(pg) <= lim;
   const hojas = [...tmp.children].filter(x => x.classList.contains('sheet')); if (!hojas.length) hojas.push(tmp);
   for (const sh of hojas) {
+    /* 1) ¿Cabe todo en una hoja reduciendo el tamaño? */
+    Z = 1; let prueba = nueva(); prueba.firstChild.innerHTML = sh.innerHTML;
+    for (let i = 0; i < 8 && !cabe(prueba); i++) { Z = Math.max(Z_MIN, Z * lim / alto(prueba) * 0.99); prueba.firstChild.style.zoom = Z; if (Z === Z_MIN) break; }
+    if (cabe(prueba)) { out.push(prueba); prueba.remove(); continue; }
+    prueba.remove(); Z = Z_MIN;
+    /* 2) Muy largo: se parte en varias hojas al tamaño mínimo, repitiendo una línea de encabezado. */
     const kids = [...sh.children], hd = sh.querySelector('.sh-head'), pc = sh.querySelector('.sh-pac'), celdas = pc ? [...pc.children] : [];
     const mini = document.createElement('div'); mini.className = 'sh-mini'; mini.innerHTML = `<b></b><span></span>`;
     mini.firstChild.textContent = hd?.querySelector('.lab b')?.textContent || ''; mini.lastChild.innerHTML = [celdas[0], celdas[3], celdas[1]].filter(Boolean).map(c => c.innerHTML).join(' &nbsp;·&nbsp; ');
@@ -1337,17 +1347,16 @@ function paginar(html, clave) {
         for (const r of filas.slice(ini + 1)) { tb.appendChild(r); if (cabe(pg)) continue; tb.removeChild(r);
           const llevar = []; while (tb.children.length > 1 && tb.lastElementChild.classList.contains('subr')) { const x = tb.lastElementChild; x.remove(); llevar.unshift(x); }
           cerrar(); nuevaParte(true); llevar.forEach(x => tb.appendChild(x)); tb.appendChild(r); propios++; }
-      } else { if (k.matches('.sh-foot')) { inn.appendChild(k); if (pg.firstChild.scrollHeight <= lim + PG_PAD) continue; inn.removeChild(k); } if (propios) cerrar(); inn.appendChild(k); propios++; }
+      } else { if (k.matches('.sh-foot')) { inn.appendChild(k); if (alto(pg) <= lim + 10) continue; inn.removeChild(k); } if (propios) cerrar(); inn.appendChild(k); propios++; }
     }
     out.push(pg); pg.remove();
   }
   meas.remove();
-  if (out.length > 1) out.forEach((pg, i) => pg.insertAdjacentHTML('beforeend', `<div class="pg-num">Hoja ${i + 1} de ${out.length}</div>`));
   return out.map(pg => pg.outerHTML).join('');
 }
 function imprimir(html, clave) { clave = clave || S.cfg.papel || 'media'; const P = PAPELES[clave] || PAPELES.media;
   let st = document.getElementById('pgcss'); if (!st) { st = document.createElement('style'); st.id = 'pgcss'; document.head.appendChild(st); }
-  st.textContent = `@media print{@page{size:${P.css};margin:0}}`;
+  st.textContent = `@media print{@page{size:${P.css};margin:0.4in}}`;
   try { html = paginar(html, clave); } catch(e) { console.error(e); }
   $('#print').innerHTML = html; try { window.print(); } catch(e) { toast('Tu navegador no permite imprimir desde aquí'); } }
 function modal(html) { $('#mbox').innerHTML = html; $('#modal').classList.add('on'); $('#modal').onclick = e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) cerrarModal(); }; }
