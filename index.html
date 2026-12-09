@@ -312,7 +312,7 @@ const H = (a,n,b,c,d,e,f) => ({adulto:a,neonato:n,canino:b,bovino:c,bufalo:d,equ
 const HEM_FIELDS = [
   {k:'hto',n:'Hematocrito',u:'%',r:H([36.1,50.3],[31,60],[40,65.6],[28,38],[31.3,38.5],[32,53])},
   {k:'hb',n:'Hemoglobina',u:'g/dL',r:H([11,18],[10,22],[13.4,22.3],[9.8,13],[10.3,12.8],[11.2,19])},
-  {k:'gr',n:'Glóbulos rojos',u:'x10⁶/mm³',r:H([4.2,6.1],[3,5.4],[5.3,9.1],[5,8.5],[5,8.5],[6.7,12.9])},
+  {k:'gr',n:'Glóbulos rojos',u:'x10⁶/mm³',dec:2,r:H([4.2,6.1],[3,5.4],[5.3,9.1],[5,8.5],[5,8.5],[6.7,12.9])},
   {k:'vcm',n:'VCM',u:'fL',r:H([80,100],[85,123],[62,82],[28,40],[28,40],[37,58.5])},
   {k:'hcm',n:'HCM',u:'pg',r:H([26,32],[28,37],[21,28],[13,18],[13,18],[12.3,19.7])},
   {k:'chcm',n:'CHCM',u:'g/dL',r:H([32,36],[29,37],[31,38],[31,34],[31,34],[31,38.6])},
@@ -323,10 +323,10 @@ const HEM_FIELDS = [
   {k:'linf',n:'Linfocitos',u:'%',r:H([20,40],[45,75],[3.4,47.9],[40,70],[40,70],[32,56])},
   {k:'eos',n:'Eosinófilos',u:'%',r:H([0,5],[0,5],[0.3,10],[2,12],[2,12],[0,10])},
   {k:'mid',n:'Monocitos / MID',u:'%',r:H([0,8],[0,8],null,null,null,null),opt:1},
-  {k:'plt',n:'Plaquetas',u:'x10³/mm³',r:H([150,400],[150,600],[144,523],[100,800],[100,800],[100,600])},
+  {k:'plt',n:'Plaquetas',u:'x10³/mm³',dec:0,r:H([150,400],[150,600],[144,523],[100,800],[100,800],[100,600])},
   {k:'vpm',n:'VPM',u:'fL',r:H([6.5,12],[7.2,12.1],[7.2,13.6],[6.5,12],[6.5,12],null)},
   {k:'pdw',n:'PDW',u:'%',r:H([9,17],[8,21.9],[33,42.6],[9,17],[9,17],null)},
-  {k:'pct',n:'PCT',u:'%',r:H([0.108,0.282],[0.12,0.45],[0.1,0.6],[0.108,0.282],[0.108,0.282],null)},
+  {k:'pct',n:'PCT',u:'%',dec:3,r:H([0.108,0.282],[0.12,0.45],[0.1,0.6],[0.108,0.282],[0.108,0.282],null)},
   {k:'hemot',n:'Descarte de hemotrópicos',t:'txt',soloAnimal:1,d:'NO SE OBSERVAN HEMOTRÓPICOS',sug:['NO SE OBSERVAN HEMOTRÓPICOS','SE OBSERVAN Babesia spp','SE OBSERVAN Anaplasma spp','SE OBSERVAN mórulas de Ehrlichia spp','SE OBSERVAN Trypanosoma spp']}
 ];
 
@@ -649,6 +649,12 @@ const cop = n => '$ ' + Math.round(Number(n)||0).toLocaleString('es-CO');
 const toNum = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
 const fmtN = (n, ref) => { if (n == null || isNaN(n)) return ''; const dec = Math.abs(n) >= 1000 ? 0 : Math.abs(n) >= 100 ? 1 : Math.abs(n) >= 10 ? 1 : 2;
   return Number(n.toFixed(dec)).toLocaleString('es-CO', {maximumFractionDigits: dec}); };
+/* Resultados siempre con sus decimales (9 → 9,0). Glóbulos rojos 2, PCT 3, conteos grandes sin decimales; si se escribieron más decimales, se respetan. */
+const decsDe = n => { const s = String(n); if (/e/i.test(s)) return 4; const i = s.indexOf('.'); return i < 0 ? 0 : s.length - i - 1; };
+const fmtRes = (f, n) => { if (n == null || n === '' || isNaN(n)) return ''; n = +n;
+  let d = f.dec ?? (refMax(f) >= 1000 ? 0 : f.t === 'calc' && refMax(f) && refMax(f) < 10 ? 2 : 1);
+  if (f.t !== 'calc') d = Math.max(d, decsDe(n)); d = Math.min(d, 4);
+  return n.toLocaleString('es-CO', {minimumFractionDigits: d, maximumFractionDigits: d}); };
 const fmtR = r => r ? `${r[0].toLocaleString('es-CO')} - ${r[1].toLocaleString('es-CO')}` : '';
 const clone = o => JSON.parse(JSON.stringify(o));
 const norm = s => String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.\-'"·]/g,'').toLowerCase();
@@ -1180,7 +1186,7 @@ function vOrden() {
 function campo(o, f, v) {
   if (f.t === 'calc') { const fl = bandera(f, v[f.k], o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o));
     return `<div class="fld ${fl}" data-fk="${f.k}"><div class="lb"><span>${esc(f.n)}</span><span class="tiny muted">calculado</span></div><div class="rf">${esc(rt)} ${esc(f.u||'')}</div>
-      <div class="in"><div class="calcv" data-calc="${f.k}">${v[f.k]==null?'—':fmtN(v[f.k])}</div><span class="u">${esc(f.u||'')}</span></div></div>`; }
+      <div class="in"><div class="calcv" data-calc="${f.k}">${v[f.k]==null?'—':fmtRes(f, v[f.k])}</div><span class="u">${esc(f.u||'')}</span></div></div>`; }
   const raw = o.res?.[f.k] ?? '', val = raw === '' ? (f.d ?? '') : raw, fl = bandera(f, f.t==='num'?numDe(f, val):val, o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o)), pv = previo(o, f.k);
   const head = `<div class="lb"><span>${esc(f.n)}</span>${fl?`<span class="flag ${fl}">${fl==='H'?'ALTO':fl==='L'?'BAJO':'POSITIVO'}</span>`:''}</div>${rt?`<div class="rf">Ref.: ${esc(rt)} ${f.t==='num'&&f.u?esc(f.u):''}</div>`:'<div class="rf">&nbsp;</div>'}`;
   const prev = pv ? `<div class="prev">Anterior (${fFecha(pv.f)}): ${esc(pv.v)}</div>` : '';
@@ -1241,7 +1247,7 @@ function waTexto(o, conRes) {
   let m = `Hola${p.tipo==='animal'&&p.prop?' '+p.prop:' '+(p.nombre||'').split(' ')[0]}, le escribimos de ${lab.nombre}. Los resultados de ${p.tipo==='animal'?p.nombre:'su orden'} N° ${String(o.num).padStart(4,'0')} del ${fFecha(o.fecha)} ya están listos.`;
   if (conRes) { const v = valores(o); m += '\n';
     for (const id of o.pruebas) { const pr = PRUEBA[id]; if (!pr || pr.serv) continue; m += `\n*${pr.n}*`;
-      for (const f of camposDe(pr, o)) { const x = v[f.k]; if (x == null || x === '') continue; const fl = bandera(f, x, o.perfil, edadO(o)); m += `\n• ${f.n}: ${typeof x === 'number' ? fmtN(x) : x} ${f.u||''}${fl==='H'?' ↑':fl==='L'?' ↓':''}`; } } }
+      for (const f of camposDe(pr, o)) { const x = v[f.k]; if (x == null || x === '') continue; const fl = bandera(f, x, o.perfil, edadO(o)); m += `\n• ${f.n}: ${typeof x === 'number' ? fmtRes(f, x) : x} ${f.u||''}${fl==='H'?' ↑':fl==='L'?' ↓':''}`; } } }
   const saldo = totalOrden(o) - pagado(o); if (saldo > 0) m += `\n\nSaldo pendiente: ${cop(saldo)}.`;
   if (o.token && S.cfg.portal !== false) m += `\n\nVea sus resultados aquí: ${urlPortal(o.token)}`;
   if (lab.ubicacion) m += `\n\n📍 ${lab.ubicacion}`;
@@ -1265,7 +1271,7 @@ function reporteHTML(o, filtro, separar) {
   const filas = ps => ps.flatMap(p => { const out = []; let hayFila = false; const sub = (ps.length > 1 && p.f.length > 1) ? `<tr class="subr"><td colspan="4">${esc(p.n)}</td></tr>` : '';
     for (const f of camposDe(p, o)) { const x = v[f.k]; if (x == null || x === '') continue;
       if (f.sub && p.f.length > 3) out.push(`<tr class="subr"><td colspan="4">${esc(f.sub)}</td></tr>`);
-      const fl = bandera(f, x, o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o)), shown = typeof x === 'number' ? fmtN(x) : esc(x);
+      const fl = bandera(f, x, o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o)), shown = typeof x === 'number' ? fmtRes(f, x) : esc(x);
       hayFila = true;
       if (f.t === 'area') out.push(`<tr><td><b>${esc(f.n)}:</b></td><td colspan="3">${esc(x).replace(/\n/g,'<br>')}</td></tr>`);
       else out.push(`<tr><td>${esc(f.n)}</td><td class="v ${fl}">${shown}${fl==='H'?' ↑':fl==='L'?' ↓':''}</td><td class="u">${esc(f.u||'')}</td><td class="rf">${esc(rt)}${f.u && rt ? `<span class="ru"> ${esc(f.u)}</span>` : ''}</td></tr>`); }
@@ -1440,7 +1446,7 @@ function bOrden() {
     for (const pid of o.pruebas) for (const f of PRUEBA[pid]?.f || []) { const el = document.querySelector(`[data-fk="${f.k}"]`); if (!el) continue;
       const fl = bandera(f, v[f.k], o.perfil, edadO(o));
       el.classList.remove('H','L','X'); if (fl) el.classList.add(fl);
-      if (f.t === 'calc') el.querySelector('[data-calc]').textContent = v[f.k]==null?'—':fmtN(v[f.k]);
+      if (f.t === 'calc') el.querySelector('[data-calc]').textContent = v[f.k]==null?'—':fmtRes(f, v[f.k]);
       else { const lb = el.querySelector('.lb'); lb.querySelector('.flag')?.remove(); if (fl) lb.insertAdjacentHTML('beforeend', `<span class="flag ${fl}">${fl==='H'?'ALTO':fl==='L'?'BAJO':'POSITIVO'}</span>`); } } };
   const set = (k, val) => { const f = {['res.'+k]: String(val).trim() === '' ? BORRAR : val}; if (ORD().estado === 'pendiente') f.estado = 'proceso'; encolar(id, f); refrescar(); };
   document.querySelectorAll('#tabc input[data-k], #tabc textarea[data-k], #tabc select[data-k]').forEach(el => {
