@@ -560,7 +560,7 @@ const PRUEBAS = [
     {k:'lp_hem',n:'Hematíes',t:'txt'},{k:'lp_bac',n:'Bacterias',t:'txt'},{k:'lp_otr',n:'Otros',t:'txt'},
     num('lp_rec','Recuento celular','cel/mm³',null),num('lp_mon','Monocitos','%',null),num('lp_lin','Linfocitos','%',null),num('lp_mes','Células mesoteliales','%',null),num('lp_gra','Granulocitos','%',null)]}
 ,  /* ---------- AGREGADOS DESDE LA ORDEN EN PAPEL ---------- */
-  {id:'electro',s:'quim',p:0,n:'Electrolitos séricos automatizados (Na, K, Ca, Cl, pH)',f:[num('es_na','Sodio','mEq/L',[135,155]),num('es_k','Potasio','mEq/L',[3.5,5.0]),num('es_ca','Calcio iónico','mmol/L',[1.12,1.32]),num('es_cl','Cloro','mEq/L',[96,106]),num('es_ph','pH','',[7.35,7.45])]},
+  {id:'electro',s:'quim',p:0,n:'Electrolitos séricos automatizados (Na, K, Ca, Cl, pH, P, Mg)',f:[num('es_na','Sodio','mEq/L',[135,155]),num('es_k','Potasio','mEq/L',[3.5,5.0]),num('es_ca','Calcio iónico','mmol/L',[1.12,1.32]),num('es_cl','Cloro','mEq/L',[96,106]),num('es_ph','pH','',[7.35,7.45]),num('es_fos','Fósforo','mg/dL',[2.5,4.5]),num('es_mg','Magnesio','mEq/L',[1.3,2.5])]},
   {id:'ckp',s:'quim',p:0,n:'CK total y CK-MB',f:[num('ckp_t','CK total','U/L',[24,195]),num('ckp_mb','CK-MB','U/L',[0,25])]},
   one('tropi','quim',0,num('tropi','Troponina I','ng/mL',[0,0.4])),
   one('prot24','orina',0,num('prot24','Proteinuria de 24 horas','mg/24 h',[0,150],{rt:'Menos de 150'})),
@@ -598,7 +598,7 @@ const COMBOS = [{ids:['pt','ptt'], p:22000, n:'PT, PTT, INR'}, {ids:['amil','lip
 /* Salen juntas: al marcar una se marca la otra */
 const JUNTAS = [['amil','lipasa'], ['ck','ckmb']];
 /* Ya incluidas en otra prueba de la orden (no se cobran aparte) */
-const INCLUYE = {frotis:['hem'], lip:['col1','tg1'], electro:['na','k','cl','ca'], ckp:['ck','ckmb'], depcrea:['prot24']};
+const INCLUYE = {frotis:['hem'], lip:['col1','tg1'], electro:['na','k','cl','ca','fos','mg'], ckp:['ck','ckmb'], depcrea:['prot24']};
 /* Precio si es el único examen de la orden */
 const PRECIO_SOLA = {atpo:50000, atg:50000, trop:100000, tropi:100000};
 PRUEBAS.forEach(p => p.f.forEach(f => { f.t ??= "num"; }));
@@ -610,7 +610,7 @@ const ORDEN_FORM = [
    ['Grupo sanguíneo y factor Rh',['grupo']],['Hierro',['fe']],['Glicemia',['glic']],['Urea',['urea']],['Creatinina',['crea']],['Colesterol total',['col1']],
    ['VLDL, HDL, LDL colest.',['lip']],['Triglicéridos',['tg1']],['Ácido úrico',['auric']],['Proteínas totales y fraccionadas',['prot']],['Transaminasas TGO y TGP',['transa']],
    ['Bilirrubina T y F',['bili']],['Amilasa y lipasa (salen juntas)',['amil','lipasa']],['Fosfatasa alcalina',['fa']],['LDH',['ldh']],['CK total y CK-MB (salen juntas)',['ck','ckmb']],
-   ['Electrolitos séricos Na, K, Ca, Cl, pH',['electro']],['Magnesio',['mg']],['Fósforo',['fos']],['Hb glicosilada HbA1c',['hba1c']]]},
+   ['Electrolitos séricos Na, K, Ca, Cl, pH, P, Mg',['electro']],['Magnesio',['mg']],['Fósforo',['fos']],['Hb glicosilada HbA1c',['hba1c']]]},
  {g:'Coagulación y serología',i:[['PT, PTT, INR',['pt','ptt']],['Fibrinógeno',['fib']],['H.I.V.',['hiv']],['V.D.R.L.',['vdrl']],['Confirmatorio de sífilis',['sifconf']],
    ['V.S.G.',['vsg']],['P.C.R. cuantificada',['pcr']],['Dímero D',['dimd']],['A.S.T.O.',['aso']],['Factor reumatoideo',['fr']],['Citomegalovirus IgG/IgM',['cmvg','cmvm']],
    ['Monotest (Epstein Barr)',['mono']],['Mycoplasma pneumoniae IgG/IgM',['myco','mycom']],['Dengue IgG/IgM, NS1',['dengg','dengm','dengns1']],['Hepatitis "A"',['hepa']],['Hepatitis "B"',['hbsag']],
@@ -831,7 +831,11 @@ function preciosOrden(ids, tipo) {
 }
 /* Al marcar una prueba que "sale junta" con otra (o que la incluye), se marca también la otra */
 const AUTO = (() => { const m = {frotis: ['hem']}; JUNTAS.forEach(g => g.forEach(a => (m[a] ??= []).push(...g.filter(b => b !== a)))); return m; })();
-function marcar(set, id, on) { if (on) { set.add(id); (AUTO[id] || []).forEach(x => set.add(x)); } else { set.delete(id); JUNTAS.filter(g => g.includes(id)).flat().forEach(x => set.delete(x)); } }
+/* Pruebas que ya vienen dentro de un perfil (sus campos están en el perfil): no se agregan aparte. */
+const DENTRO = {electro: ['fos', 'mg']};
+function marcar(set, id, on) { if (on) { const padre = Object.keys(DENTRO).find(pp => DENTRO[pp].includes(id) && set.has(pp));
+    if (padre) { toast(`${PRUEBA[id]?.n || id} ya está incluido en ${(PRUEBA[padre]?.n || padre).split(' (')[0]}`); return; }
+    set.add(id); (AUTO[id] || []).forEach(x => set.add(x)); (DENTRO[id] || []).forEach(x => set.delete(x)); } else { set.delete(id); JUNTAS.filter(g => g.includes(id)).flat().forEach(x => set.delete(x)); } }
 const tipoPacUI = () => S.pacientes[UI.pac]?.tipo || 'humano';
 /* Campos visibles según el paciente (p. ej. hemotrópicos solo en animales) */
 const esPerfilAnimal = perfil => !['adulto', 'neonato'].includes(perfil);
