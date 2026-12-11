@@ -560,7 +560,9 @@ const PRUEBAS = [
     {k:'lp_hem',n:'Hematíes',t:'txt'},{k:'lp_bac',n:'Bacterias',t:'txt'},{k:'lp_otr',n:'Otros',t:'txt'},
     num('lp_rec','Recuento celular','cel/mm³',null),num('lp_mon','Monocitos','%',null),num('lp_lin','Linfocitos','%',null),num('lp_mes','Células mesoteliales','%',null),num('lp_gra','Granulocitos','%',null)]}
 ,  /* ---------- AGREGADOS DESDE LA ORDEN EN PAPEL ---------- */
-  {id:'electro',s:'quim',p:0,n:'Electrolitos séricos automatizados (Na, K, Ca, Cl, pH, P, Mg)',f:[num('es_na','Sodio','mEq/L',[135,155]),num('es_k','Potasio','mEq/L',[3.5,5.0]),num('es_ca','Calcio iónico','mmol/L',[1.12,1.32]),num('es_cl','Cloro','mEq/L',[96,106]),num('es_ph','pH','',[7.35,7.45]),num('es_fos','Fósforo','mg/dL',[2.5,4.5]),num('es_mg','Magnesio','mEq/L',[1.3,2.5])]},
+  {id:'electro',s:'quim',p:0,n:'Electrolitos séricos automatizados (Na, K, Ca, Cl, pH, P, Mg)',f:[num('es_na','Sodio','mEq/L',[135,155]),num('es_k','Potasio','mEq/L',[3.5,5.0]),num('es_ca','Calcio total','mg/dL',[8.0,10.5]),num('es_cl','Cloro','mEq/L',[96,106]),num('es_ph','pH','',[7.35,7.45]),num('es_fos','Fósforo','mg/dL',[2.5,4.5]),num('es_mg','Magnesio','mEq/L',[1.3,2.5]),
+    num('es_alb','Albúmina','g/dL',[3.5,5.1],{opt:1}),
+    {k:'es_cac',n:'Calcio corregido',u:'mg/dL',r:[8.5,10.5],t:'calc',c:v=>{ const a = v.es_alb ?? v.alb; return (v.es_ca!=null && a!=null) ? v.es_ca + 0.8*(4 - a) : null; }}]},
   {id:'ckp',s:'quim',p:0,n:'CK total y CK-MB',f:[num('ckp_t','CK total','U/L',[24,195]),num('ckp_mb','CK-MB','U/L',[0,25])]},
   one('tropi','quim',0,num('tropi','Troponina I','ng/mL',[0,0.4])),
   one('prot24','orina',0,num('prot24','Proteinuria de 24 horas','mg/24 h',[0,150],{rt:'Menos de 150'})),
