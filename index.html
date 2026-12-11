@@ -268,6 +268,7 @@ select.inl,input.inl{width:auto;min-height:36px;padding:4px 8px;display:inline-b
 .pg-side .sh-firma>div:last-child{margin-top:auto;text-align:center;font-size:12px}.pg-side .sh-firma img{width:180px}
 .opc-f{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}.opc-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.opc-h .btn{margin-left:auto}
 .opc-b{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:6px}.opc-b textarea{width:100%;font-family:inherit}@media(max-width:700px){.opc-b{grid-template-columns:1fr}}
+.fld .edc{margin-top:6px;align-self:flex-start}
 .pg-num{position:absolute;right:30px;bottom:6px;font-size:10px;color:#777}
 .pg .sh-head img{width:58px;height:58px}.pg .sh-head{padding-bottom:4px}.pg .sh-head .lab b{font-size:17px}.pg .sh-head .lab div{font-size:11px;line-height:1.25}
 .pg{line-height:1.2}.pg .sh-pac{padding:4px 0;font-size:12px;gap:1px 18px}.pg .sh-sec{margin-top:5px}.pg .sh-sec h4{padding:2px;font-size:13px;margin-bottom:3px}.pg .sh-sec th{padding:2px 6px}.pg .sh-sec td{padding:1.5px 6px}.pg .sh-sec tr.subr td{padding-top:4px}
@@ -835,6 +836,7 @@ function preciosOrden(ids, tipo) {
 }
 /* Al marcar una prueba que "sale junta" con otra (o que la incluye), se marca también la otra */
 const AUTO = (() => { const m = {frotis: ['hem']}; JUNTAS.forEach(g => g.forEach(a => (m[a] ??= []).push(...g.filter(b => b !== a)))); return m; })();
+const CAMPO = new Proxy({}, {get: (c, k) => c[k] ??= PRUEBAS.flatMap(p => p.f).find(f => f.k === k)});
 /* Pruebas que ya vienen dentro de un perfil (sus campos están en el perfil): no se agregan aparte. */
 const DENTRO = {electro: ['fos', 'mg']};
 function marcar(set, id, on) { if (on) { const padre = Object.keys(DENTRO).find(pp => DENTRO[pp].includes(id) && set.has(pp));
@@ -876,9 +878,10 @@ function valores(o) {
   for (const id of o.pruebas) for (const f of PRUEBA[id]?.f || []) {
     const raw = o.res?.[f.k];
     if (f.t === 'num') v[f.k] = numDe(f, raw === '' || raw == null ? f.d : raw);
-    else if (f.t !== 'calc') v[f.k] = raw ?? f.d ?? '';
+    else if (f.t === 'calc') { if (raw !== '' && raw != null) v[f.k] = numDe(f, raw); }   // cálculo editado a mano
+    else v[f.k] = raw ?? f.d ?? '';
   }
-  for (const id of o.pruebas) for (const f of PRUEBA[id]?.f || []) if (f.t === 'calc') { try { const x = f.c(v, S.cfg); v[f.k] = (x == null || !isFinite(x)) ? null : x; } catch(e) { v[f.k] = null; } }
+  for (const id of o.pruebas) for (const f of PRUEBA[id]?.f || []) if (f.t === 'calc' && (o.res?.[f.k] ?? '') === '') { try { const x = f.c(v, S.cfg); v[f.k] = (x == null || !isFinite(x)) ? null : x; } catch(e) { v[f.k] = null; } }
   return v;
 }
 function bandera(f, val, perfil, edad) {
@@ -1203,9 +1206,10 @@ function vOrden() {
    <div id="tabc">${UI.tab==='res' ? tabRes(o) : UI.tab==='pago' ? tabPago(o) : tabRep(o)}</div>`;
 }
 function campo(o, f, v) {
-  if (f.t === 'calc') { const fl = bandera(f, v[f.k], o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o));
-    return `<div class="fld ${fl}" data-fk="${f.k}"><div class="lb"><span>${esc(f.n)}</span><span class="tiny muted">calculado</span></div><div class="rf">${esc(rt)} ${esc(f.u||'')}</div>
-      <div class="in"><div class="calcv" data-calc="${f.k}">${v[f.k]==null?'—':fmtRes(f, v[f.k])}</div><span class="u">${esc(f.u||'')}</span></div></div>`; }
+  if (f.t === 'calc') { const fl = bandera(f, v[f.k], o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o)), man = (o.res?.[f.k] ?? '') !== '';
+    return `<div class="fld ${fl}" data-fk="${f.k}"><div class="lb"><span>${esc(f.n)}</span><span class="tiny muted">${man ? 'editado a mano' : 'calculado'}</span></div><div class="rf">${esc(rt)} ${esc(f.u||'')}</div>
+      ${man ? `<div class="in"><input data-k="${f.k}" inputmode="decimal" value="${esc(o.res[f.k])}"><span class="u">${esc(f.u||'')}</span></div><button type="button" class="btn sm edc" data-auto="${f.k}">↺ Volver al cálculo automático</button>`
+        : `<div class="in"><div class="calcv" data-calc="${f.k}">${v[f.k]==null?'—':fmtRes(f, v[f.k])}</div><span class="u">${esc(f.u||'')}</span></div><button type="button" class="btn sm edc" data-edc="${f.k}">✎ Editar cálculo</button>`}</div>`; }
   const raw = o.res?.[f.k] ?? '', val = raw === '' ? (f.d ?? '') : raw, fl = bandera(f, f.t==='num'?numDe(f, val):val, o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o)), pv = previo(o, f.k);
   const head = `<div class="lb"><span>${esc(f.n)}</span>${fl?`<span class="flag ${fl}">${fl==='H'?'ALTO':fl==='L'?'BAJO':'POSITIVO'}</span>`:''}</div>${rt?`<div class="rf">Ref.: ${esc(rt)} ${f.t==='num'&&f.u?esc(f.u):''}</div>`:'<div class="rf">&nbsp;</div>'}`;
   const prev = pv ? `<div class="prev">Anterior (${fFecha(pv.f)}): ${esc(pv.v)}</div>` : '';
@@ -1465,9 +1469,13 @@ function bOrden() {
     for (const pid of o.pruebas) for (const f of PRUEBA[pid]?.f || []) { const el = document.querySelector(`[data-fk="${f.k}"]`); if (!el) continue;
       const fl = bandera(f, v[f.k], o.perfil, edadO(o));
       el.classList.remove('H','L','X'); if (fl) el.classList.add(fl);
-      if (f.t === 'calc') el.querySelector('[data-calc]').textContent = v[f.k]==null?'—':fmtRes(f, v[f.k]);
+      if (f.t === 'calc') { const c = el.querySelector('[data-calc]'); if (c) c.textContent = v[f.k]==null?'—':fmtRes(f, v[f.k]); }
       else { const lb = el.querySelector('.lb'); lb.querySelector('.flag')?.remove(); if (fl) lb.insertAdjacentHTML('beforeend', `<span class="flag ${fl}">${fl==='H'?'ALTO':fl==='L'?'BAJO':'POSITIVO'}</span>`); } } };
   const set = (k, val) => { const f = {['res.'+k]: String(val).trim() === '' ? BORRAR : val}; if (ORD().estado === 'pendiente') f.estado = 'proceso'; encolar(id, f); refrescar(); };
+  document.querySelectorAll('#tabc [data-edc]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.edc, o = ORD(), f = CAMPO[k], x = valores(o)[k];
+    const d = f.dec ?? (refMax(f) >= 1000 ? 0 : refMax(f) && refMax(f) < 10 ? 2 : 1);
+    set(k, x == null ? '' : String(+x.toFixed(d)).replace('.', ',')); vaciarTodo(); render(); setTimeout(() => { const i = document.querySelector(`#tabc input[data-k="${k}"]`); i?.focus(); i?.select(); }, 50); }));
+  document.querySelectorAll('#tabc [data-auto]').forEach(b => b.addEventListener('click', () => { set(b.dataset.auto, ''); vaciarTodo(); render(); }));
   document.querySelectorAll('#tabc input[data-k], #tabc textarea[data-k], #tabc select[data-k]').forEach(el => {
     el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => set(el.dataset.k, el.value));
     if (el.tagName === 'INPUT') el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const all = [...document.querySelectorAll('#tabc input[data-k]')]; const nx = all[all.indexOf(el)+1]; nx ? nx.focus() : el.blur(); } }); });
