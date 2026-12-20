@@ -52,6 +52,16 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 - Sin internet se puede imprimir; WhatsApp necesita conexión.
 - Recomendación: no cerrar sesión en la tablet si se espera trabajar sin internet (iniciar sesión sí requiere conexión).
 
+## Pacientes del mes
+- En *Más → Pacientes* (en el PC, menú lateral) arriba se ve el mes con: **pacientes atendidos** (cada paciente distinto con al menos una orden ese mes; personas y animales aparte), **órdenes**, **pacientes nuevos** y **registrados en total**. Con ← y → se cambia de mes.
+- **“Atendidos en…”** muestra la lista de los pacientes de ese mes; **“Todos”** muestra todos los registrados.
+- En *Inicio* aparece el total de pacientes del mes en curso.
+- Todos los pacientes quedan guardados en la nube (Firebase) y en cada equipo. Solo salen de la nube cuando se archiva lo de más de 6 meses (antes se descarga el respaldo).
+
+## Nunca en modo demo
+- Si el archivo `firebase-config.js` no llega a cargar (internet lento, copia vieja en el teléfono), la app usa igual la configuración de doctorhelp y **no** cae en modo demo con datos de ejemplo.
+- El modo demo solo existe si `firebase-config.js` dice a propósito `window.FIREBASE_CONFIG = null` (para pruebas).
+
 ## Uso diario
 1. **Nueva orden:** buscar o crear el paciente (persona o animal) → marcar exámenes como en la orden de papel → abono y método de pago → Crear.
 2. **Resultados:** abrir la orden desde *Inicio → Lista de trabajo*, escribir los valores (se marcan ALTO/BAJO solos), **Validar y marcar listo**.
