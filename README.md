@@ -119,3 +119,8 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 - Cada orden guarda solo los valores escritos (si se borra un dato, se elimina; no quedan campos vacíos).
 - Logos y firma se guardan comprimidos (WebP).
 - Con la retención de 6 meses, la base de datos se mantiene pequeña y la app carga rápido en todos los equipos.
+
+## Tiempos de coagulación (PT, INR y PTT)
+- Desde dic-26 es **un solo examen**: *Tiempos de coagulación (PT, INR y PTT)*, 22.000 pesos, con PT paciente/control, razón, INR, PTT paciente/control y diferencia.
+- Los exámenes viejos *Tiempo de protrombina (PT / INR)* y *Tiempo parcial de tromboplastina (PTT)* ya no aparecen para elegir; las órdenes que los tienen se siguen viendo, imprimiendo y cobrando igual.
+- Un reactivo del inventario marcado con PT o PTT se descuenta también con el examen nuevo.

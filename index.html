@@ -577,9 +577,15 @@ const PRUEBAS = [
       ['s_ccir','Consulta de cirugía general + eco abdominal',70000],['s_cgen','Consulta médica general',0],['s_preop','Evaluación preoperatoria',0],
       ['s_mapa','MAPA de presión arterial',0],['s_dom','Consulta médica a domicilio',0]].map(([id,n,p])=>({id,s:'serv',p,n,f:[],serv:true}))
 ];
+/* PT, INR y PTT: un solo examen (dic-26), con los mismos campos de antes.
+   'pt' y 'ptt' quedan ocultos (viejo) solo para que las órdenes anteriores se sigan viendo y cobrando igual. */
+{ const pt = PRUEBAS.find(p => p.id === 'pt'), ptt = PRUEBAS.find(p => p.id === 'ptt');
+  pt.viejo = ptt.viejo = true;
+  PRUEBAS.splice(PRUEBAS.indexOf(pt), 0, {id:'coag3', s:'coag', p:0, n:'Tiempos de coagulación (PT, INR y PTT)', alias:'protrombina tromboplastina pt inr ptt', junta:['pt','ptt'],
+    f:[{...pt.f[0], sub:'Tiempo de protrombina (PT / INR)'}, ...pt.f.slice(1), {...ptt.f[0], sub:'Tiempo parcial de tromboplastina (PTT)'}, ...ptt.f.slice(1)]}); }
 /* ===== LISTA DE PRECIOS EN PESOS (nov-26) ===== */
 const LISTA_PRECIOS = {
-  hem:17000, frotis:45000, vsg:15000, grupo:17000, pt:22000, ptt:22000, fib:27000,
+  hem:17000, frotis:45000, vsg:15000, grupo:17000, coag3:22000, pt:22000, ptt:22000, fib:27000,
   glic:12000, urea:12000, crea:12000, col1:12000, tg1:12000, auric:12000, lip:38000,
   transa:27000, ggt:20000, amil:60000, lipasa:60000, fa:27000, ldh:22000, ck:70000, ckmb:70000, ckp:70000,
   depcrea:55000, prot24:25000, fe:25000, prot:22000, bili:22000, electro:90000, eleco:80000, rel2h:80000,
@@ -616,7 +622,7 @@ const ORDEN_FORM = [
    ['VLDL, HDL, LDL colest.',['lip']],['Triglicéridos',['tg1']],['Ácido úrico',['auric']],['Proteínas totales y fraccionadas',['prot']],['Transaminasas TGO y TGP',['transa']],
    ['Bilirrubina T y F',['bili']],['Amilasa y lipasa (salen juntas)',['amil','lipasa']],['Fosfatasa alcalina',['fa']],['LDH',['ldh']],['CK total y CK-MB (salen juntas)',['ck','ckmb']],
    ['Electrolitos séricos Na, K, Ca, Cl, P, Mg',['electro']],['Magnesio',['mg']],['Fósforo',['fos']],['Hb glicosilada HbA1c',['hba1c']]]},
- {g:'Coagulación y serología',i:[['PT, PTT, INR',['pt','ptt']],['Fibrinógeno',['fib']],['H.I.V.',['hiv']],['V.D.R.L.',['vdrl']],['Confirmatorio de sífilis',['sifconf']],
+ {g:'Coagulación y serología',i:[['PT, PTT, INR',['coag3']],['Fibrinógeno',['fib']],['H.I.V.',['hiv']],['V.D.R.L.',['vdrl']],['Confirmatorio de sífilis',['sifconf']],
    ['V.S.G.',['vsg']],['P.C.R. cuantificada',['pcr']],['Dímero D',['dimd']],['A.S.T.O.',['aso']],['Factor reumatoideo',['fr']],['Citomegalovirus IgG/IgM',['cmvg','cmvm']],
    ['Monotest (Epstein Barr)',['mono']],['Mycoplasma pneumoniae IgG/IgM',['myco','mycom']],['Dengue IgG/IgM, NS1',['dengg','dengm','dengns1']],['Hepatitis "A"',['hepa']],['Hepatitis "B"',['hbsag']],
    ['Hepatitis "C"',['hepc']],['Hepatitis "B" anti core',['hbcore']],['Antígenos febriles',['febriles']],['Toxoplasmosis IgG/IgM cualitativo',['toxog_r','toxom_r']],
@@ -669,6 +675,9 @@ const fmtRes = (f, n) => { if (n == null || n === '' || isNaN(n)) return ''; n =
 const fmtR = r => r ? `${r[0].toLocaleString('es-CO')} - ${r[1].toLocaleString('es-CO')}` : '';
 const clone = o => JSON.parse(JSON.stringify(o));
 const norm = s => String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.\-'"·]/g,'').toLowerCase();
+/* Lo que se muestra para elegir: sin los exámenes viejos, salvo que ya estén en la orden */
+const visible = (p, sel) => !p.viejo || (sel && sel.has(p.id));
+const busca = (p, n) => !n || norm(p.n).includes(n) || norm(SECCIONES[p.s].n).includes(n) || norm(p.alias || '').includes(n);
 const ini = n => (n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(()=>t.classList.remove('on'), 2200); };
 const ICON = {
@@ -1129,7 +1138,7 @@ function pickPapel() {
     const on = ids.every(id=>UI.sel.has(id)); return `<label class="pick"><input type="checkbox" data-ids="${ids.join(',')}" ${on?'checked':''}><span class="grow">${esc(n)}</span><span class="tiny muted num nw">${(() => { const v = preciosOrden(ids, tipoPacUI()).total; return v ? cop(v) : ''; })()}</span></label>`;}).join('')}</div>`).join('')}</div>`;
 }
 function pickBuscar() {
-  const q = norm(UI.q), list = PRUEBAS.filter(p => !q || norm(p.n).includes(q) || norm(SECCIONES[p.s].n).includes(q));
+  const q = norm(UI.q), list = PRUEBAS.filter(p => visible(p, UI.sel) && busca(p, q));
   return `<input id="qex" placeholder="Escribe: glicemia, tsh, uro, dengue…" value="${esc(UI.q)}" autocomplete="off">
    <div class="list-scroll" style="margin-top:8px">${list.map(p=>`<label class="pick"><input type="checkbox" data-ids="${p.id}" ${UI.sel.has(p.id)?'checked':''}><span class="grow">${esc(p.n)}<br><span class="tiny muted">${esc(SECCIONES[p.s].n)}</span></span><span class="tiny muted num nw">${precioPara(p.id, tipoPacUI())?cop(precioPara(p.id, tipoPacUI())):''}</span></label>`).join('') || '<div class="empty">Sin coincidencias</div>'}</div>`;
 }
@@ -1449,7 +1458,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModal(
 
 function editarExamenes(o) {
   const sel = new Set(o.pruebas); let q = '';
-  const lista = () => { const n = norm(q); return PRUEBAS.filter(p => !n || norm(p.n).includes(n) || norm(SECCIONES[p.s].n).includes(n)).map(p =>
+  const lista = () => { const n = norm(q); return PRUEBAS.filter(p => visible(p, sel) && busca(p, n)).map(p =>
     `<label class="pick"><input type="checkbox" data-pid="${p.id}" ${sel.has(p.id)?'checked':''}><span class="grow">${esc(p.n)}<br><span class="tiny muted">${esc(SECCIONES[p.s].n)}</span></span><span class="tiny muted num nw">${precioPara(p.id, (S.pacientes[o.pacId] || o.pac || {}).tipo)?cop(precioPara(p.id, (S.pacientes[o.pacId] || o.pac || {}).tipo)):''}</span></label>`).join('') || '<div class="empty">Sin coincidencias</div>'; };
   modal(`<h2>Exámenes de la orden</h2><input id="mq" placeholder="Buscar examen…" autocomplete="off"><div class="list-scroll" id="ml" style="margin-top:8px">${lista()}</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" data-close>Cancelar</button><button class="btn p" id="mok">Guardar cambios</button></div>`);
@@ -1886,17 +1895,17 @@ function vAjustes() {
     <label class="f" style="margin-top:10px">ISI del reactivo de PT (para calcular INR)<input id="isi" inputmode="decimal" value="${esc(c.isi)}"></label>
     <button class="btn p" id="gbio" style="margin-top:12px">Guardar</button></div>`;
   if (UI.at === 'precios') body = `<div class="card"><p class="muted small">Precios en pesos colombianos. Se guardan al salir de cada casilla. Las órdenes ya creadas conservan su precio.</p>
-    ${Object.entries(SECCIONES).map(([s,sec])=>`<div class="sec-t">${esc(sec.n)}</div>${PRUEBAS.filter(p=>p.s===s).map(p=>`<div class="row" style="padding:6px 4px;flex-wrap:wrap"><span class="grow">${esc(p.n)}${COMBOS.some(cb=>cb.ids.includes(p.id)) ? `<div class="tiny muted">Se cobra junto con ${esc(COMBOS.find(cb=>cb.ids.includes(p.id)).ids.filter(x=>x!==p.id).map(x=>PRUEBA[x].n).join(', '))} (precio del grupo)</div>` : ''}${INCLUYE[p.id] ? `<div class="tiny muted">Incluye: ${esc(INCLUYE[p.id].map(x=>PRUEBA[x]?.n).join(', '))}</div>` : ''}</span><input data-mny data-precio="${p.id}" inputmode="numeric" value="${precio(p.id)||''}" placeholder="sin precio" style="width:130px;text-align:right">
+    ${Object.entries(SECCIONES).map(([s,sec])=>`<div class="sec-t">${esc(sec.n)}</div>${PRUEBAS.filter(p=>p.s===s&&!p.viejo).map(p=>`<div class="row" style="padding:6px 4px;flex-wrap:wrap"><span class="grow">${esc(p.n)}${COMBOS.some(cb=>cb.ids.includes(p.id)) ? `<div class="tiny muted">Se cobra junto con ${esc(COMBOS.find(cb=>cb.ids.includes(p.id)).ids.filter(x=>x!==p.id).map(x=>PRUEBA[x].n).join(', '))} (precio del grupo)</div>` : ''}${INCLUYE[p.id] ? `<div class="tiny muted">Incluye: ${esc(INCLUYE[p.id].map(x=>PRUEBA[x]?.n).join(', '))}</div>` : ''}</span><input data-mny data-precio="${p.id}" inputmode="numeric" value="${precio(p.id)||''}" placeholder="sin precio" style="width:130px;text-align:right">
       ${PRECIO_ANIMAL[p.id] != null ? `<label class="tiny muted pex">Animales <input data-mny data-panimal="${p.id}" inputmode="numeric" value="${precioPara(p.id,'animal')}" style="width:120px;text-align:right"></label>` : ''}
       ${PRECIO_SOLA[p.id] != null ? `<label class="tiny muted pex">Si es el único examen <input data-mny data-psola="${p.id}" inputmode="numeric" value="${(c.preciosSola||{})[p.id] ?? PRECIO_SOLA[p.id]}" style="width:120px;text-align:right"></label>` : ''}</div>`).join('')}`).join('')}</div>`;
   if (UI.at === 'refs') { UI.rp ??= 'adulto';
     body = `<div class="card"><p class="muted small">Escribe el rango como <b>mín - máx</b> (ej. 70 - 100) para que la app marque ALTO/BAJO, o un texto libre. Deja vacío para volver al valor de la plantilla.</p>
     <label class="f" style="max-width:320px">Perfil para hematología<select id="rp">${Object.entries(PERFILES).filter(([k])=>k!=='otro').map(([k,n])=>`<option value="${k}" ${UI.rp===k?'selected':''}>${n}</option>`).join('')}</select></label>
-    ${Object.entries(SECCIONES).filter(([s])=>s!=='serv').map(([s,sec])=>`<div class="sec-t">${esc(sec.n)}</div>${PRUEBAS.filter(p=>p.s===s).flatMap(p=>p.f.filter(f=>f.t==='num'||f.t==='calc').map(f=>{
+    ${Object.entries(SECCIONES).filter(([s])=>s!=='serv').map(([s,sec])=>`<div class="sec-t">${esc(sec.n)}</div>${PRUEBAS.filter(p=>p.s===s&&!p.viejo).flatMap(p=>p.f.filter(f=>f.t==='num'||f.t==='calc').map(f=>{
       const key = f.k + (f.r && !Array.isArray(f.r) ? '@'+UI.rp : ''), ov = c.refs[key], def = refDe({...f}, UI.rp);
       return `<div class="row" style="padding:6px 4px"><span class="grow">${esc(f.n)} <span class="tiny muted">${esc(f.u||'')}</span></span><input data-ref="${key}" value="${esc(ov ? (ov.r ? fmtR(ov.r) : ov.rt) : '')}" placeholder="${esc(def.rt || '—')}" style="width:min(320px,55%)"></div>`; })).join('')}`).join('')}</div>`; }
   if (UI.at === 'opc') { UI.oq ??= ''; const q = norm(UI.oq);
-    const filas = PRUEBAS.filter(p => p.s !== 'serv').flatMap(p => p.f.filter(f => f.t === 'sel' || f.sug).map(f => ({p, f})))
+    const filas = PRUEBAS.filter(p => p.s !== 'serv' && !p.viejo).flatMap(p => p.f.filter(f => f.t === 'sel' || f.sug).map(f => ({p, f})))
       .filter(({p, f}) => !q || norm(p.n).includes(q) || norm(f.n).includes(q) || norm(SECCIONES[p.s].n).includes(q));
     body = `<div class="card"><p class="muted small">Cambia las opciones que aparecen al cargar resultados: <b>una opción por línea</b>. Puedes agregar, quitar, cambiar el texto o el orden. Los cambios se guardan solos y llegan a todos los equipos. Los resultados ya guardados no cambian.</p>
       <input id="oq" placeholder="Buscar examen o campo (ej. consistencia, color, orina)" value="${esc(UI.oq)}" style="margin:8px 0 4px">
@@ -2137,7 +2146,7 @@ function consumirInventario(o) {
   if (!o || o.consumido) return;
   const usados = [];
   for (const it of Object.values(S.inventario)) {
-    const n = o.pruebas.filter(id => (it.pruebas || []).includes(id)).length; if (!n) continue;
+    const n = o.pruebas.flatMap(id => [id, ...(PRUEBA[id]?.junta || [])]).filter(id => (it.pruebas || []).includes(id)).length; if (!n) continue;
     let falta = n * (+it.porPrueba || 1); const lotes = clone(it.lotes || []).sort((a,b) => (a.vence || '9999').localeCompare(b.vence || '9999'));
     for (const l of lotes) { if (falta <= 0) break; if (diasA(l.vence) < 0 && lotes.some(x => x !== l && +x.cant > 0 && !(diasA(x.vence) < 0))) continue; const q = Math.min(+l.cant || 0, falta); l.cant = Math.round(((+l.cant || 0) - q) * 100) / 100; falta -= q; }
     if (falta > 0 && lotes.length) lotes[0].cant = Math.round((lotes[0].cant - falta) * 100) / 100;
@@ -2223,7 +2232,7 @@ function formSalida(it) {
 function formItem(it) {
   const nuevo = !it; it = it || {nombre: '', cat: 'Reactivo', unidad: 'pruebas', minimo: 10, pruebas: [], porPrueba: 1, lotes: []};
   const sel = new Set(it.pruebas || []); let q = '';
-  const lista = () => { const n = norm(q); return PRUEBAS.filter(p => !p.serv && (sel.has(p.id) || (n && norm(p.n).includes(n)))).slice(0, 40).map(p => `<label class="pick"><input type="checkbox" data-pp="${p.id}" ${sel.has(p.id)?'checked':''}><span class="grow">${esc(p.n)}</span></label>`).join('') || `<p class="tiny muted">${n ? 'Sin coincidencias' : 'Escribe para buscar los exámenes que usan este producto.'}</p>`; };
+  const lista = () => { const n = norm(q); return PRUEBAS.filter(p => !p.serv && (sel.has(p.id) || (n && visible(p) && busca(p, n)))).slice(0, 40).map(p => `<label class="pick"><input type="checkbox" data-pp="${p.id}" ${sel.has(p.id)?'checked':''}><span class="grow">${esc(p.n)}</span></label>`).join('') || `<p class="tiny muted">${n ? 'Sin coincidencias' : 'Escribe para buscar los exámenes que usan este producto.'}</p>`; };
   modal(`<div class="share-h"><h2 style="margin:0;flex:1">${nuevo ? 'Nuevo producto' : 'Editar producto'}</h2><button class="btn sm" data-close>✕</button></div>
     <div class="grid"><label class="f">Nombre<input id="fNom" value="${esc(it.nombre)}" placeholder="Ej. Reactivo de colesterol"></label>
       <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Tipo</div><div class="chips" id="fCat">${CAT_INV.map(c => `<button type="button" class="chip ${it.cat===c?'on':''}" data-v="${c}">${c}</button>`).join('')}</div></div>
