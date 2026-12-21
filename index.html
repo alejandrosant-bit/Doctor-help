@@ -359,7 +359,8 @@ const PRUEBAS = [
   {id:'pt',s:'coag',p:0,n:'Tiempo de protrombina (PT / INR)',f:[
     num('ptp','PT paciente','seg',[12,16]), num('ptc','PT control','seg',null,{d:13.5,rt:'12 - 16'}),
     {k:'ptraz',n:'Razón',u:'',r:[0.8,1.2],t:'calc',c:v=>(v.ptp&&v.ptc)?v.ptp/v.ptc:null},
-    {k:'inr',n:'I.N.R.',u:'',rt:'0,8 - 1,2 sin anticoagulante · 2,0 - 3,0 anticoagulado',t:'calc',c:(v,cfg)=>(v.ptp&&v.ptc)?Math.pow(v.ptp/v.ptc,(cfg.isi||1)):null}]},
+    /* INR (dic-26): lo calcula y lo escribe el laboratorio solo cuando el paciente lo pide; vacío no sale en el reporte */
+    {k:'inr',n:'I.N.R.',u:'',rt:'0,8 - 1,2 sin anticoagulante · 2,0 - 3,0 anticoagulado',t:'num'}]},
   {id:'ptt',s:'coag',p:0,n:'Tiempo parcial de tromboplastina (PTT)',f:[
     num('pttp','PTT paciente','seg',[45,55]), num('pttc','PTT control','seg',null,{d:35.2,rt:'45 - 55'}),
     {k:'pttd',n:'Diferencia',u:'seg',rt:'± 10 seg',t:'calc',c:v=>(v.pttp!=null&&v.pttc!=null)?v.pttp-v.pttc:null}]},
@@ -2012,7 +2013,6 @@ function vAjustes() {
     <div style="margin-top:10px"><button class="btn" id="cfgImp2">⚙ Configurar impresión de este equipo</button></div>
     <label class="f" style="margin-top:10px">Dirección de la app para los enlaces <span class="tiny">(déjala vacía para usar la actual)</span><input id="purl" value="${esc(c.portalUrl || '')}" placeholder="https://laboratorio-cardiosalud.netlify.app/"></label>
     <label class="f" style="margin-top:10px">Avisar vencimiento de reactivos con (días de anticipación)<input id="invd" inputmode="numeric" value="${esc(c.invDias || 30)}"></label>
-    <label class="f" style="margin-top:10px">ISI del reactivo de PT (para calcular INR)<input id="isi" inputmode="decimal" value="${esc(c.isi)}"></label>
     <button class="btn p" id="gbio" style="margin-top:12px">Guardar</button></div>`;
   if (UI.at === 'precios') body = `<div class="card"><p class="muted small">Precios en pesos colombianos. Se guardan al salir de cada casilla. Las órdenes ya creadas conservan su precio.</p>
     ${Object.entries(SECCIONES).map(([s,sec])=>`<div class="sec-t">${esc(sec.n)}</div>${PRUEBAS.filter(p=>p.s===s&&!p.viejo).map(p=>`<div class="row" style="padding:6px 4px;flex-wrap:wrap"><span class="grow">${esc(p.n)}${COMBOS.some(cb=>cb.ids.includes(p.id)) ? `<div class="tiny muted">Se cobra junto con ${esc(COMBOS.find(cb=>cb.ids.includes(p.id)).ids.filter(x=>x!==p.id).map(x=>PRUEBA[x].n).join(', '))} (precio del grupo)</div>` : ''}${INCLUYE[p.id] ? `<div class="tiny muted">Incluye: ${esc(INCLUYE[p.id].map(x=>PRUEBA[x]?.n).join(', '))}</div>` : ''}</span><input data-mny data-precio="${p.id}" inputmode="numeric" value="${precio(p.id)||''}" placeholder="sin precio" style="width:130px;text-align:right">
@@ -2093,7 +2093,7 @@ function bAjustes() {
   $('#bfirma')?.addEventListener('change', async e => { if (!e.target.files[0]) return; c.bio.firma = await leerImg(e.target.files[0], 400); await save('Firma actualizada'); render(); });
   $('#qfirma')?.addEventListener('click', async () => { c.bio.firma = ''; await save(); render(); });
   $('#gbio')?.addEventListener('click', () => { c.bio.nombre = $('#bnom').value; c.bio.cargo = $('#bcar').value; c.horario = $('#hor').value; c.notaRecibo = $('#nrec').value;
-    c.metodos = $('#mets').value.split(',').map(s=>s.trim()).filter(Boolean); c.catGastos = $('#cats').value.split(',').map(s=>s.trim()).filter(Boolean); c.isi = toNum($('#isi').value) || 1; c.portal = $('#portal').checked; c.portalUrl = $('#purl').value.trim(); c.invDias = +$('#invd').value || 30; save(); });
+    c.metodos = $('#mets').value.split(',').map(s=>s.trim()).filter(Boolean); c.catGastos = $('#cats').value.split(',').map(s=>s.trim()).filter(Boolean); c.portal = $('#portal').checked; c.portalUrl = $('#purl').value.trim(); c.invDias = +$('#invd').value || 30; save(); });
   document.querySelectorAll('[data-panimal]').forEach(i => i.addEventListener('change', () => { (c.preciosAnimal ??= {})[i.dataset.panimal] = +i.value.replace(/\D/g,''); save('Precio guardado'); }));
   document.querySelectorAll('[data-psola]').forEach(i => i.addEventListener('change', () => { (c.preciosSola ??= {})[i.dataset.psola] = +i.value.replace(/\D/g,''); save('Precio guardado'); }));
   document.querySelectorAll('[data-precio]').forEach(i => i.addEventListener('change', () => { const v = +i.value.replace(/\D/g,''); c.precios[i.dataset.precio] = v; save('Precio guardado'); }));

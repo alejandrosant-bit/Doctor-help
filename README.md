@@ -136,3 +136,4 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 - Desde dic-26 es **un solo examen**: *Tiempos de coagulación (PT, INR y PTT)*, 22.000 pesos, con PT paciente/control, razón, INR, PTT paciente/control y diferencia.
 - Los exámenes viejos *Tiempo de protrombina (PT / INR)* y *Tiempo parcial de tromboplastina (PTT)* ya no aparecen para elegir; las órdenes que los tienen se siguen viendo, imprimiendo y cobrando igual.
 - Un reactivo del inventario marcado con PT o PTT se descuenta también con el examen nuevo.
+- El **INR no se calcula solo**: el laboratorio lo calcula y lo escribe solo cuando el paciente lo pide. Si queda vacío, no sale en el reporte, el enlace ni WhatsApp. La razón del PT y la diferencia del PTT sí se calculan solas.
