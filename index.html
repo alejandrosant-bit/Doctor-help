@@ -323,10 +323,10 @@ const HEM_FIELDS = [
   {k:'rdwcv',n:'RDW-CV',u:'%',r:H([11,16],[11,17],[14.8,19.7],[11,16],[11,16],null)},
   {k:'rdwsd',n:'RDW-SD',u:'fL',r:H([35,56],[35,58],[35,56],[35,56],[35,56],null)},
   {k:'gb',n:'Glóbulos blancos',u:'cel/mm³',r:H([4000,10000],[5000,24000],[6400,23700],[5000,9500],[5000,9500],[5400,14300])},
-  {k:'seg',n:'Segmentados',u:'%',r:H([50,70],[15,45],[49,93],[15,45],[15,45],[30,75])},
-  {k:'linf',n:'Linfocitos',u:'%',r:H([20,40],[45,75],[3.4,47.9],[40,70],[40,70],[32,56])},
-  {k:'eos',n:'Eosinófilos',u:'%',r:H([0,5],[0,5],[0.3,10],[2,12],[2,12],[0,10])},
-  {k:'mid',n:'Monocitos / MID',u:'%',r:H([0,8],[0,8],null,null,null,null),opt:1},
+  {k:'seg',n:'Segmentados',u:'%',ent:1,r:H([50,70],[15,45],[49,93],[15,45],[15,45],[30,75])},
+  {k:'linf',n:'Linfocitos',u:'%',ent:1,r:H([20,40],[45,75],[3.4,47.9],[40,70],[40,70],[32,56])},
+  {k:'eos',n:'Eosinófilos',u:'%',ent:1,r:H([0,5],[0,5],[0.3,10],[2,12],[2,12],[0,10])},
+  {k:'mid',n:'Monocitos / MID',u:'%',ent:1,r:H([0,8],[0,8],null,null,null,null),opt:1},
   {k:'plt',n:'Plaquetas',u:'x10³/mm³',dec:0,r:H([150,400],[150,600],[144,523],[100,800],[100,800],[100,600])},
   {k:'vpm',n:'VPM',u:'fL',r:H([6.5,12],[7.2,12.1],[7.2,13.6],[6.5,12],[6.5,12],null)},
   {k:'pdw',n:'PDW',u:'%',r:H([9,17],[8,21.9],[33,42.6],[9,17],[9,17],null)},
@@ -345,11 +345,11 @@ const PRUEBAS = [
     {k:'fr_roja',n:'Serie roja',t:'area',sug:['Normocíticos normocrómicos','Anisocitosis 1+, Hipocromía 1+','Poiquilocitosis: Equinocitos, Esquistocitos, Células Diana','Fenómeno Rouleaux','Cuerpos de Howell Jolly']},
     {k:'fr_blanca',n:'Serie blanca',t:'area',sug:['Distribución normal, morfológicamente normales','Neutrófilos hipersegmentados, displásicos, vacuolados e hipogranulares','Linfocitos reactivos']},
     {k:'fr_plaq',n:'Plaquetas',t:'area',sug:['Morfológicamente normales, en número adecuado','Morfológicamente normales con trombocitosis marcada','Disminuidas en número']},
-    {k:'fr_seg',n:'Segmentados (manual)',u:'%',r:[40,70],t:'num',sub:'Contaje diferencial manual'},
-    {k:'fr_lin',n:'Linfocitos (manual)',u:'%',r:[20,40],t:'num'},
-    {k:'fr_mon',n:'Monocitos (manual)',u:'%',r:[0,8],t:'num'},
-    {k:'fr_ban',n:'Bandas (manual)',u:'%',r:[0,5],t:'num'},
-    {k:'fr_eos',n:'Eosinófilos (manual)',u:'%',r:[0,5],t:'num'}
+    {k:'fr_seg',ent:1,n:'Segmentados (manual)',u:'%',r:[40,70],t:'num',sub:'Contaje diferencial manual'},
+    {k:'fr_lin',ent:1,n:'Linfocitos (manual)',u:'%',r:[20,40],t:'num'},
+    {k:'fr_mon',ent:1,n:'Monocitos (manual)',u:'%',r:[0,8],t:'num'},
+    {k:'fr_ban',ent:1,n:'Bandas (manual)',u:'%',r:[0,5],t:'num'},
+    {k:'fr_eos',ent:1,n:'Eosinófilos (manual)',u:'%',r:[0,5],t:'num'}
   ]},
   {id:'vsg',s:'misc',p:0,n:'V.S.G. 1 h - 2 h',f:[num('vsg1','VSG 1 hora','mm',[3,10]),num('vsg2','VSG 2 horas','mm',[10,20]),
     {k:'vsgik',n:'Índice de Katz (I.K.)',u:'',r:[0,15],t:'calc',c:v=>(v.vsg1!=null&&v.vsg2!=null)?(v.vsg1+v.vsg2/2)/2:null}]},
@@ -673,6 +673,8 @@ const fmtN = (n, ref) => { if (n == null || isNaN(n)) return ''; const dec = Mat
 /* Resultados siempre con sus decimales (9 → 9,0). Glóbulos rojos 2, PCT 3, conteos grandes sin decimales; si se escribieron más decimales, se respetan. */
 const decsDe = n => { const s = String(n); if (/e/i.test(s)) return 4; const i = s.indexOf('.'); return i < 0 ? 0 : s.length - i - 1; };
 const fmtRes = (f, n) => { if (n == null || n === '' || isNaN(n)) return ''; n = +n;
+  /* Fórmula diferencial (ent): siempre número entero en el resultado (60, 35, 5) */
+  if (f.ent) return Math.round(n).toLocaleString('es-CO');
   let d = f.dec ?? (refMax(f) >= 1000 ? 0 : f.t === 'calc' && refMax(f) && refMax(f) < 10 ? 2 : 1);
   if (f.t !== 'calc') d = Math.max(d, decsDe(n)); d = Math.min(d, 4);
   return n.toLocaleString('es-CO', {minimumFractionDigits: d, maximumFractionDigits: d}); };

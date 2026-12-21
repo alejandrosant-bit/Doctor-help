@@ -137,3 +137,6 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 - Los exámenes viejos *Tiempo de protrombina (PT / INR)* y *Tiempo parcial de tromboplastina (PTT)* ya no aparecen para elegir; las órdenes que los tienen se siguen viendo, imprimiendo y cobrando igual.
 - Un reactivo del inventario marcado con PT o PTT se descuenta también con el examen nuevo.
 - El **INR no se calcula solo**: el laboratorio lo calcula y lo escribe solo cuando el paciente lo pide. Si queda vacío, no sale en el reporte, el enlace ni WhatsApp. La razón del PT y la diferencia del PTT sí se calculan solas.
+
+## Fórmula diferencial en números enteros
+- Segmentados, linfocitos, eosinófilos y monocitos/MID de la hematología, y el contaje diferencial manual del frotis, salen en el resultado como número entero (60, 35, 5). Si se escribe con decimales, se redondea solo al mostrarlo; el valor guardado no cambia.
