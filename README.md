@@ -58,6 +58,18 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 - En *Inicio* aparece el total de pacientes del mes en curso.
 - Todos los pacientes quedan guardados en la nube (Firebase) y en cada equipo. Solo salen de la nube cuando se archiva lo de más de 6 meses (antes se descarga el respaldo).
 
+## Resultados (para el personal y los médicos)
+- Sección **Resultados** (en el PC en el menú lateral; en el teléfono en *Más → Resultados*): todos los resultados de todos los pacientes.
+- Buscar por **paciente, cédula, N° de orden o médico**; filtrar por fechas (hoy, 7 días, este mes, entre fechas), por **médico que refiere** y ver solo los **listos** o también los que están en proceso.
+- Al abrir uno se ve el reporte completo, con **Imprimir / PDF** y **Compartir por WhatsApp** (imagen). Debajo salen los otros resultados del mismo paciente. Desde aquí no se cambia nada.
+
+## Acceso de médicos (solo resultados)
+- En **Ajustes → Acceso de médicos** el administrador crea un **PIN de médicos** (6 números, distinto al del laboratorio). Se necesita internet.
+- En el equipo del médico: abrir la app, tocar **“Soy médico · solo ver resultados”** y escribir ese PIN. La app muestra **solo Resultados**: no ve caja, deudores, inventario, precios ni ajustes, y no puede cambiar nada.
+- Se puede **cambiar** el PIN de médicos o **desactivar** el acceso en la misma pantalla.
+- Para que la base de datos tampoco deje escribir a los médicos, publica en Firebase las reglas de `firestore.rules` (bloque “LABORATORIO CARDIOSALUD”, incluye `labMedico`).
+- Técnico: es la cuenta `medicos@cardiosalud-lab.app` con rol `medico` en `labs/cardiosalud/miembros`.
+
 ## Nunca en modo demo
 - Si el archivo `firebase-config.js` no llega a cargar (internet lento, copia vieja en el teléfono), la app usa igual la configuración de doctorhelp y **no** cae en modo demo con datos de ejemplo.
 - El modo demo solo existe si `firebase-config.js` dice a propósito `window.FIREBASE_CONFIG = null` (para pruebas).

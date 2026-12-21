@@ -201,6 +201,7 @@ input.monto{font-size:26px;font-weight:800;min-height:56px;font-variant-numeric:
 .pinw{min-height:100vh;display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));background:var(--pri)}
 .pin-card{background:var(--card);border-radius:24px;padding:26px 22px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .pin-logo{width:92px;height:92px;object-fit:contain;background:#fff;border-radius:50%}.pin-card h2{margin:8px 0 2px}
+.pin-med{margin-top:14px;width:100%}.pin-med.on{background:var(--pri);border-color:var(--pri);color:#fff}
 .pin-dots{display:flex;gap:14px;justify-content:center;margin:18px 0 20px}.pin-dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--pri);transition:background .12s}.pin-dots i.on{background:var(--pri)}
 .pin-dots.shake{animation:shk .4s}@keyframes shk{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
 .pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:290px;margin:0 auto}
@@ -644,6 +645,8 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG === undefined ? CONFIG_DOCTORHELP
 /* Acceso con PIN: el PIN es la contraseña de una cuenta única del laboratorio en Firebase (doctorhelp). */
 const LAB_EMAIL = String(window.LAB_EMAIL || 'acceso@cardiosalud-lab.app').toLowerCase();
 const LAB_ADMINS = [LAB_EMAIL, ...(window.LAB_ADMINS || [])].map(e => String(e).toLowerCase().trim()).filter(e => e && !e.includes('CORREO_'.toLowerCase()));
+/* Cuenta de solo lectura para médicos: ven solo Resultados. La activa el administrador en Ajustes → Acceso de médicos (con su propio PIN). */
+const MED_EMAIL = 'medicos@cardiosalud-lab.app';
 const PIN_INICIAL_HASH = '5385e34f59cd270903dfb3d153a7abbd054a9968b8e2d55503a529257797d094';
 const LAB_ID = 'cardiosalud';
 
@@ -679,6 +682,7 @@ const ICON = {
   caja:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
   deudores:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4 4-6 8-6"/><path d="M18 14v7M15 18h6"/>',
   inventario:'<path d="M9 3h6M10 3v5L5 18a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3L14 8V3"/><path d="M7.5 14h9"/>',
+  resultados:'<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M9.5 14l2 2 4-4"/>',
   mas:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   ajustes:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
@@ -753,13 +757,14 @@ const FireDB = {
       if (!rol) { S.sinAcceso = true; S.ready = true; render(); return; }
       S.rol = rol; try { localStorage.setItem(cacheKey, rol); } catch(e) {}
       if (rol === 'admin') unsubs.push(F.onSnapshot(c('miembros'), q => { S.miembros = {}; q.forEach(d => S.miembros[d.id] = d.data()); if (ROUTE === 'ajustes') softRender(); }, () => {}));
-      const pend = {}; let pending = 7;
+      const med = rol === 'medico'; if (med) { S.caja = {}; S.turnos = {}; S.inventario = {}; S.invmov = {}; }
+      const pend = {}; let pending = med ? 3 : 7;
       const done = () => { if (pending > 0 && --pending === 0) { S.ready = true; render(); } else if (pending <= 0) softRender(); };
       const fail = e => { console.error(e); if (e.code === 'permission-denied') { S.sinAcceso = true; } else S.err = 'Error de conexión con la base de datos.'; S.ready = true; render(); };
       const meta = (k, q) => { pend[k] = q.metadata.hasPendingWrites; S.pending = Object.values(pend).some(Boolean); netStatus(); };
       unsubs.push(F.onSnapshot(c('pacientes'), opt, q => { meta('p', q); if (q.docChanges().length || pending > 0) { S.pacientes = {}; q.forEach(d => S.pacientes[d.id] = d.data()); done(); } }, fail));
       unsubs.push(F.onSnapshot(c('ordenes'), opt, q => { meta('o', q); if (q.docChanges().length || pending > 0) { S.ordenes = {}; q.forEach(d => S.ordenes[d.id] = d.data()); done(); } }, fail));
-      for (const col of ['caja', 'turnos', 'inventario', 'invmov']) unsubs.push(F.onSnapshot(c(col), opt, q => { meta(col, q); if (q.docChanges().length || pending > 0) { S[col] = {}; q.forEach(d => S[col][d.id] = d.data()); done(); } }, fail));
+      for (const col of med ? [] : ['caja', 'turnos', 'inventario', 'invmov']) unsubs.push(F.onSnapshot(c(col), opt, q => { meta(col, q); if (q.docChanges().length || pending > 0) { S[col] = {}; q.forEach(d => S[col][d.id] = d.data()); done(); } }, fail));
       unsubs.push(F.onSnapshot(F.doc(this.db, 'labs', LAB_ID, 'meta', 'config'), opt, d => { if (!d.metadata.hasPendingWrites || pending > 0) { S.cfg = mergeCfg(d.exists() ? d.data() : null);
         if (!d.exists() && !d.metadata.fromCache && S.rol === 'admin' && !FireDB.cfgInicial) { FireDB.cfgInicial = true; FireDB.setCfg(S.cfg); } done(); } }, fail));
     });
@@ -768,7 +773,14 @@ const FireDB = {
   /* Crea la cuenta con una instancia aparte de Firebase para no cerrar la sesión del administrador */
   async crearCuenta(email, pass) { const F = this.fs; const sec = F.initializeApp(FIREBASE_CONFIG, 'alta-' + Date.now()); const a = F.getAuth(sec);
     try { await F.createUserWithEmailAndPassword(a, email, pass); return 'nueva'; } catch(e) { if (e.code === 'auth/email-already-in-use') return 'existente'; throw e; } finally { try { await F.signOut(a); } catch(e) {} } },
-  reauth(pin) { const F = this.fs; return F.reauthenticateWithCredential(this.auth.currentUser, F.EmailAuthProvider.credential(LAB_EMAIL, pin)); },
+  reauth(pin) { const F = this.fs; return F.reauthenticateWithCredential(this.auth.currentUser, F.EmailAuthProvider.credential(this.auth.currentUser?.email || LAB_EMAIL, pin)); },
+  /* PIN de médicos: cuenta aparte, manejada con una instancia secundaria para no cerrar la sesión del laboratorio */
+  async conSecundaria(fn) { const F = this.fs; const sec = F.initializeApp(FIREBASE_CONFIG, 'med-' + Date.now()); const a = F.getAuth(sec);
+    try { return await fn(F, a); } finally { try { await F.signOut(a); } catch(e) {} } },
+  async activarMedicos(pin) { const r = await this.conSecundaria(async (F, a) => { try { await F.createUserWithEmailAndPassword(a, MED_EMAIL, pin); return 'nueva'; }
+      catch(e) { if (e.code !== 'auth/email-already-in-use') throw e; await F.signInWithEmailAndPassword(a, MED_EMAIL, pin); return 'existente'; } });
+    await this.guardarMiembro({email: MED_EMAIL, nombre: 'Médicos (solo resultados)', rol: 'medico', creado: ahoraISO(), por: S.user?.email || ''}); return r; },
+  cambiarPinMedicos(actual, nuevo) { return this.conSecundaria(async (F, a) => { const c = await F.signInWithEmailAndPassword(a, MED_EMAIL, actual); await F.updatePassword(c.user, nuevo); }); },
   async crearPrincipal(pin) { await this.fs.createUserWithEmailAndPassword(this.auth, LAB_EMAIL, pin); },
   async cambiarPin(actual, nuevo) { await this.reauth(actual); await this.fs.updatePassword(this.auth.currentUser, nuevo); },
   guardarMiembro(m) { return this.fs.setDoc(this.fs.doc(this.db, 'labs', LAB_ID, 'miembros', m.email), m); },
@@ -927,10 +939,10 @@ function seed() {
 }
 
 /* ================== ENRUTADOR Y ESQUELETO ================== */
-const NAV = [['inicio','Inicio'],['nueva','Nueva orden'],['ordenes','Órdenes'],['pacientes','Pacientes'],['caja','Caja'],['deudores','Deudores'],['inventario','Inventario'],['ajustes','Ajustes']];
+const NAV = [['inicio','Inicio'],['nueva','Nueva orden'],['ordenes','Órdenes'],['resultados','Resultados'],['pacientes','Pacientes'],['caja','Caja'],['deudores','Deudores'],['inventario','Inventario'],['ajustes','Ajustes']];
 const NAV_TEL = ['inicio','nueva','ordenes','caja'];
 let ROUTE = 'inicio', PARAM = null, UI = {};
-function parseHash() { const h = (location.hash||'#inicio').slice(1); const m = h.match(/^(orden|paciente|r)-(.+)$/); if (m) { ROUTE = m[1]; PARAM = m[2]; } else { ROUTE = h || 'inicio'; PARAM = null; } }
+function parseHash() { const h = (location.hash||'#inicio').slice(1); const m = h.match(/^(orden|paciente|res|r)-(.+)$/); if (m) { ROUTE = m[1]; PARAM = m[2]; } else { ROUTE = h || 'inicio'; PARAM = null; } }
 window.addEventListener('hashchange', () => { vaciarTodo(); cerrarModal(); const eraR = ROUTE === 'r'; parseHash(); if (eraR !== (ROUTE === 'r')) { location.reload(); return; } const keep = UI.carry; UI = keep || {}; render(); window.scrollTo(0,0); });
 const go = h => { location.hash = h; };
 
@@ -942,22 +954,24 @@ function render() {
   if (ROUTE === 'r') { vPublico(); return; }
   if (!S.ready) { root.innerHTML = `<div class="login"><img src="${LOGO_CS}" width="96" alt=""><p class="muted">Cargando…</p></div>`; return; }
   if (S.bloqueado || !S.user) { root.innerHTML = vPin(); bindPin(); return; }
-  if (S.sinAcceso) { root.innerHTML = `<div class="login card"><img src="${esc(S.cfg.labs.humano.logo)}" width="96" alt=""><h2>Sin acceso al laboratorio</h2>
-      <p class="muted">La cuenta <b>${esc(S.user.email)}</b> no está autorizada en Laboratorio Cardiosalud. Pide al administrador que te agregue en Ajustes → Usuarios.</p>
+  if (S.sinAcceso) { const esMed = (S.user.email || '').toLowerCase() === MED_EMAIL; root.innerHTML = `<div class="login card"><img src="${esc(S.cfg.labs.humano.logo)}" width="96" alt=""><h2>Sin acceso al laboratorio</h2>
+      <p class="muted">${esMed ? 'El acceso de médicos está desactivado. Pide al laboratorio que lo active en Ajustes → Acceso de médicos.' : `La cuenta <b>${esc(S.user.email)}</b> no está autorizada en Laboratorio Cardiosalud. Pide al administrador que te agregue en Ajustes → Usuarios.`}</p>
       <button class="btn p" id="logout2">Usar otra cuenta</button>${NUVEX}</div>`; $('#logout2').onclick = () => FireDB.logout(); return; }
   if (S.rol !== 'admin' && ROUTE === 'ajustes') { ROUTE = 'inicio'; }
-  const navOn = k => (k === ROUTE || (k === 'ordenes' && ROUTE === 'orden') || (k === 'pacientes' && ROUTE === 'paciente') || (k === 'mas' && ['pacientes','paciente','inventario','ajustes','deudores'].includes(ROUTE))) ? 'on' : '';
-  const view = ({inicio:vInicio, nueva:vNueva, ordenes:vOrdenes, orden:vOrden, pacientes:vPacientes, paciente:vPaciente, caja:vCaja, deudores:vDeudores, inventario:vInventario, ajustes:vAjustes}[ROUTE] || vInicio)();
+  if (esMedico() && !['resultados', 'res'].includes(ROUTE)) { ROUTE = 'resultados'; }
+  const navOn = k => (k === ROUTE || (k === 'ordenes' && ROUTE === 'orden') || (k === 'pacientes' && ROUTE === 'paciente') || (k === 'resultados' && ROUTE === 'res') || (k === 'mas' && ['pacientes','paciente','inventario','ajustes','deudores','resultados','res'].includes(ROUTE))) ? 'on' : '';
+  const view = ({inicio:vInicio, nueva:vNueva, ordenes:vOrdenes, orden:vOrden, resultados:vResultados, res:vRes, pacientes:vPacientes, paciente:vPaciente, caja:vCaja, deudores:vDeudores, inventario:vInventario, ajustes:vAjustes}[ROUTE] || vInicio)();
   root.innerHTML = `<div class="app">
     <aside class="side"><div class="brand"><img src="${esc(S.cfg.labs.humano.logo)}" alt=""><div><b>Cardiosalud</b><small>Laboratorio clínico</small></div></div>
-      <nav class="nav">${NAV.filter(([k]) => esAdmin() || k !== 'ajustes').map(([k,n])=>`<a href="#${k}" class="${navOn(k)}">${svg(k)}${n}</a>`).join('')}</nav>
-      <div class="foot">${DB === DemoDB ? 'Modo demo · datos en este equipo' : 'Conectado'}<br><button class="btn sm" id="bloquear" style="margin-top:8px">🔒 Bloquear</button>${NUVEX}</div></aside>
+      <nav class="nav">${NAV.filter(([k]) => esMedico() ? k === 'resultados' : (esAdmin() || k !== 'ajustes')).map(([k,n])=>`<a href="#${k}" class="${navOn(k)}">${svg(k)}${n}</a>`).join('')}</nav>
+      <div class="foot">${DB === DemoDB ? 'Modo demo · datos en este equipo' : esMedico() ? 'Médicos · solo resultados' : 'Conectado'}<br><button class="btn sm" id="bloquear" style="margin-top:8px">🔒 Bloquear</button>${NUVEX}</div></aside>
     <main class="main"><div id="net" class="net"></div>${S.err?`<div class="demo" style="color:var(--hi)">${esc(S.err)}</div>`:''}${DB === DemoDB ? '<div class="demo"><span class="dl">Modo demo: los datos se guardan solo en este navegador. Los 3 pacientes iniciales son datos de ejemplo.</span><span class="ds">Modo demo · datos de ejemplo</span></div>' : ''}${view}</main>
-    <nav class="bnav">${NAV.filter(([k]) => NAV_TEL.includes(k)).map(([k,n])=>`<a href="#${k}" class="${navOn(k)}">${svg(k)}<span>${n.replace('Nueva orden','Nueva')}</span></a>`).join('')}<a href="#" id="navMas" class="${navOn('mas')}">${svg('mas')}<span>Más${invAlertas().total ? ' <i class="dot"></i>' : ''}</span></a></nav></div>`;
+    <nav class="bnav">${esMedico() ? `<a href="#resultados" class="on">${svg('resultados')}<span>Resultados</span></a><a href="#" id="navLock"><span style="font-size:18px;line-height:24px">🔒</span><span>Bloquear</span></a>` : `${NAV.filter(([k]) => NAV_TEL.includes(k)).map(([k,n])=>`<a href="#${k}" class="${navOn(k)}">${svg(k)}<span>${n.replace('Nueva orden','Nueva')}</span></a>`).join('')}<a href="#" id="navMas" class="${navOn('mas')}">${svg('mas')}<span>Más${invAlertas().total ? ' <i class="dot"></i>' : ''}</span></a>`}</nav></div>`;
   $('#bloquear')?.addEventListener('click', bloquear);
   netStatus(); requestAnimationFrame(ajustarHojas);
-  ({inicio:bInicio, nueva:bNueva, ordenes:bOrdenes, orden:bOrden, pacientes:bPacientes, paciente:bPaciente, caja:bCaja, deudores:bDeudores, inventario:bInventario, ajustes:bAjustes}[ROUTE] || bInicio)();
+  ({inicio:bInicio, nueva:bNueva, ordenes:bOrdenes, orden:bOrden, resultados:bResultados, res:bRes, pacientes:bPacientes, paciente:bPaciente, caja:bCaja, deudores:bDeudores, inventario:bInventario, ajustes:bAjustes}[ROUTE] || bInicio)();
   $('#navMas')?.addEventListener('click', e => { e.preventDefault(); menuMas(); });
+  $('#navLock')?.addEventListener('click', e => { e.preventDefault(); bloquear(); });
 }
 
 /* ================== ACCESO CON PIN ================== */
@@ -965,32 +979,44 @@ async function hashPin(pin) { const txt = 'cardiosalud-pin|' + pin;
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join(''); }
   catch(e) { let h = 0; for (const ch of txt) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'x' + h; } }
 const PIN_KEY = 'lab_pin_hash';
-const pinLocal = () => { try { return localStorage.getItem(PIN_KEY); } catch(e) { return null; } };
-const guardarPinLocal = h => { try { localStorage.setItem(PIN_KEY, h); } catch(e) {} };
-let pinBuf = '', pinOcupado = false;
+/* Cada cuenta (laboratorio o médicos) guarda su propia huella del PIN en el equipo */
+const pinKey = (email = LAB_EMAIL) => String(email).toLowerCase() === MED_EMAIL ? PIN_KEY + '_med' : PIN_KEY;
+const pinLocal = email => { try { return localStorage.getItem(pinKey(email)); } catch(e) { return null; } };
+const guardarPinLocal = (h, email) => { try { localStorage.setItem(pinKey(email), h); } catch(e) {} };
+let pinBuf = '', pinOcupado = false, pinMed = false;
 function vPin() {
   return `<div class="pinw"><div class="pin-card"><img src="${esc(S.cfg.labs.humano.logo)}" alt="" class="pin-logo">
-    <h2>Laboratorio Cardiosalud</h2><p class="muted small" id="pinMsg">${S.ready ? 'Ingresa el PIN de acceso' : 'Cargando…'}</p>
+    <h2>Laboratorio Cardiosalud</h2><p class="muted small" id="pinMsg">${!S.ready ? 'Cargando…' : cuentaPin() === MED_EMAIL ? 'Ingresa el PIN de médicos' : 'Ingresa el PIN de acceso'}</p>
     <div class="pin-dots" id="pinDots">${[0,1,2,3,4,5].map(i => `<i class="${i < pinBuf.length ? 'on' : ''}"></i>`).join('')}</div>
     <div class="pin-pad">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-pn="${n}">${n}</button>`).join('')}<span></span><button data-pn="0">0</button><button data-pn="del" aria-label="Borrar">⌫</button></div>
+    ${DB !== FireDB || !S.ready ? '' : !S.user ? `<button class="btn sm pin-med${pinMed ? ' on' : ''}" id="pinMed">${pinMed ? '✓ Soy médico · solo ver resultados' : 'Soy médico · solo ver resultados'}</button>`
+      : cuentaPin() === MED_EMAIL ? `<p class="tiny muted" style="margin:12px 0 4px">Cuenta de médicos · solo resultados</p><button class="btn sm" id="pinSalir">Salir de la cuenta de médicos</button>` : ''}
     ${NUVEX}</div></div>`;
 }
+/* Cuenta con la que se verifica el PIN: la ya abierta en el equipo o la elegida en la pantalla del PIN */
+const cuentaPin = () => S.user ? String(S.user.email || '').toLowerCase() : (pinMed ? MED_EMAIL : LAB_EMAIL);
 function pintarPin(msg, mal) { const d = $('#pinDots'); if (!d) return; d.innerHTML = [0,1,2,3,4,5].map(i => `<i class="${i < pinBuf.length ? 'on' : ''}"></i>`).join('');
   if (msg != null) { const m = $('#pinMsg'); m.textContent = msg; m.style.color = mal ? 'var(--hi)' : ''; }
   if (mal) { d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake'); } }
 function bindPin() {
   document.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => teclaPin(b.dataset.pn));
+  $('#pinMed')?.addEventListener('click', () => { pinMed = !pinMed; pinBuf = ''; render(); });
+  $('#pinSalir')?.addEventListener('click', () => { pinBuf = ''; pinMed = false; FireDB.logout(); });
   document.onkeydown = e => { if (!S.bloqueado && S.user) { document.onkeydown = null; return; } if (/^\d$/.test(e.key)) teclaPin(e.key); else if (e.key === 'Backspace') teclaPin('del'); };
 }
 function teclaPin(k) { if (pinOcupado || !S.ready) return; if (k === 'del') pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 6) pinBuf += k; pintarPin(); if (pinBuf.length === 6) entrarPin(pinBuf); }
 async function entrarPin(pin) {
   pinOcupado = true; pintarPin('Verificando…');
   const h = await hashPin(pin);
-  const ok = () => { guardarPinLocal(h); pinBuf = ''; pinOcupado = false; S.bloqueado = false; ultimaActividad = Date.now(); document.onkeydown = null; render(); };
+  const cuenta = cuentaPin();
+  const ok = () => { guardarPinLocal(h, cuenta); pinBuf = ''; pinOcupado = false; S.bloqueado = false; ultimaActividad = Date.now(); document.onkeydown = null; render(); };
   const mal = msg => { pinBuf = ''; pinOcupado = false; pintarPin(msg || 'PIN incorrecto', true); };
   if (DB === DemoDB) return h === (pinLocal() || PIN_INICIAL_HASH) ? ok() : mal();
-  if (S.user) { const loc = pinLocal(); if (loc) return h === loc ? ok() : mal();
+  if (S.user) { const loc = pinLocal(cuenta); if (loc) return h === loc ? ok() : mal();
     try { await FireDB.reauth(pin); return ok(); } catch(e) { return mal(e.code === 'auth/network-request-failed' ? 'Sin internet. Conéctate para verificar el PIN.' : 'PIN incorrecto'); } }
+  if (cuenta === MED_EMAIL) { try { await FireDB.login(MED_EMAIL, pin); S.bloqueado = false; ok(); }
+    catch(e) { mal(e.code === 'auth/network-request-failed' ? 'Sin internet. La primera vez se necesita conexión.' : e.code === 'auth/too-many-requests' ? 'Demasiados intentos. Espera unos minutos.' : 'PIN de médicos incorrecto'); }
+    return; }
   try { await FireDB.login(LAB_EMAIL, pin); S.bloqueado = false; ok(); }
   catch(e) {
     if (e.code === 'auth/network-request-failed') return mal('Sin internet. La primera vez se necesita conexión.');
@@ -1028,6 +1054,8 @@ function primeraVez() {
 }
 const NUVEX = `<div class="nuvex">Hecho por <b>Nuvex</b> · <a href="https://wa.me/573118686298" target="_blank" rel="noopener">311 868 6298</a></div>`;
 const esAdmin = () => DB !== FireDB || S.rol === 'admin';
+/* Médicos: entran con el PIN de médicos y solo ven Resultados, sin poder cambiar nada */
+const esMedico = () => DB === FireDB && S.rol === 'medico';
 
 /* En pantallas angostas la hoja carta se reduce completa (como un PDF) en vez de deformarse */
 function ajustarHojas() { document.querySelectorAll('.preview').forEach(pv => { const w = pv.clientWidth - 12, z = Math.min(1, w / 816);
@@ -1193,6 +1221,87 @@ function bOrdenes() {
   document.querySelectorAll('[data-est]').forEach(b => b.addEventListener('click', () => { UI.est = b.dataset.est; render(); }));
   document.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => { UI.sec = b.dataset.sec; render(); }));
   $('#oq').addEventListener('input', e => { UI.oq = e.target.value; render(); const i = $('#oq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); });
+}
+
+/* ================== RESULTADOS: consulta de todos los resultados (personal y médicos) ================== */
+/* Con resultados = validada por el laboratorio (lista o entregada). Las demás aparecen como "en proceso" al elegir "Todos". */
+const conResultados = o => o.estado === 'listo' || o.estado === 'entregado' || !!o.validado;
+const nomPac = o => S.pacientes[o.pacId]?.nombre || o.pac?.nombre || '';
+function rangoRes() { const h = hoyISO();
+  if (UI.rr === 'hoy') return [h, h];
+  if (UI.rr === '7') { const d = new Date(); d.setDate(d.getDate() - 6); return [hoyISO(d), h]; }
+  if (UI.rr === 'mes') return [h.slice(0, 8) + '01', h];
+  if (UI.rr === 'rango') return [UI.rd || '0000-00-00', UI.rh || '9999-12-31'];
+  return ['0000-00-00', '9999-12-31']; }
+function listaResultados() {
+  const q = norm(UI.rq), [d, h] = rangoRes();
+  let l = Object.values(S.ordenes).filter(o => { const f = (o.fecha || '').slice(0, 10); return f >= d && f <= h; });
+  if (UI.re === 'listos') l = l.filter(conResultados);
+  if (UI.rm) l = l.filter(o => norm((o.medico || '').trim()) === norm(UI.rm));
+  if (q) l = l.filter(o => { const p = S.pacientes[o.pacId] || {};
+    return [nomPac(o), p.ced, p.prop, String(o.num).padStart(4, '0'), o.medico].some(x => norm(x).includes(q)) || (o.numDia && String(o.numDia) === q.replace('#', '')); });
+  return l.sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+function filaRes(o) {
+  const an = (S.pacientes[o.pacId]?.tipo || o.pac?.tipo) === 'animal', ok = conResultados(o);
+  return `<a class="row" href="#res-${esc(o.id)}"><div class="av ${an ? 'animal' : ''}">${esc(ini(nomPac(o)))}</div>
+    <div class="grow"><div class="fo-n"><b>${esc(nomPac(o))}</b> <span class="muted tiny nw">N° ${String(o.num).padStart(4, '0')} · ${fFecha(o.fecha)}</span></div>
+    <div class="small muted fo-t">${esc(o.pruebas.map(id => PRUEBA[id]).filter(p => p && !p.serv).map(p => p.n).slice(0, 4).join(' · '))}${o.pruebas.length > 4 ? ` +${o.pruebas.length - 4}` : ''}</div></div>
+    <div class="r fo-r"><span class="pill ${ok ? 'st-listo' : 'st-proceso'}">${ok ? 'Listo' : 'En proceso'}</span>${o.medico ? `<div class="tiny muted nw">${esc(o.medico)}</div>` : ''}</div></a>`;
+}
+function vResultados() {
+  UI.rq ??= ''; UI.rr ??= 'todo'; UI.re ??= 'listos'; UI.rm ??= '';
+  const medicos = [...new Set(Object.values(S.ordenes).map(o => (o.medico || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const l = listaResultados(), grupos = {};
+  l.slice(0, 300).forEach(o => (grupos[o.fecha.slice(0, 10)] ??= []).push(o));
+  return `<div class="top"><h1>Resultados</h1>${esMedico() ? '' : `<a class="btn" href="#ordenes">${svg('ordenes')} Órdenes</a>`}</div>
+   <div class="card"><input id="rq" placeholder="Buscar por paciente, cédula, N° de orden o médico" value="${esc(UI.rq)}">
+    <div class="chips" style="margin:10px 0">${[['todo', 'Todas las fechas'], ['hoy', 'Hoy'], ['7', 'Últimos 7 días'], ['mes', 'Este mes'], ['rango', 'Entre fechas']].map(([k, n]) => `<button class="chip ${UI.rr === k ? 'on' : ''}" data-rr="${k}">${n}</button>`).join('')}</div>
+    ${UI.rr === 'rango' ? `<div class="grid g2" style="margin-bottom:10px"><label class="f">Desde<input type="date" id="rd" value="${esc(UI.rd || '')}"></label><label class="f">Hasta<input type="date" id="rh" value="${esc(UI.rh || '')}"></label></div>` : ''}
+    <div class="chips" style="margin-bottom:10px">${[['listos', 'Listos'], ['todos', 'Todos (con los que están en proceso)']].map(([k, n]) => `<button class="chip ${UI.re === k ? 'on' : ''}" data-re="${k}">${n}</button>`).join('')}</div>
+    ${medicos.length ? `<label class="f" style="max-width:420px;margin-bottom:6px">Médico que refiere<select id="rm"><option value="">Todos los médicos</option>${medicos.map(m => `<option ${norm(m) === norm(UI.rm) ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>` : ''}
+    <p class="small muted" style="margin:6px 0 0">${l.length} resultado${l.length === 1 ? '' : 's'}</p>
+    ${Object.entries(grupos).map(([d, os]) => `<div class="sec-t">${d === hoyISO() ? 'HOY' : fFecha(d)}</div>${os.map(filaRes).join('')}`).join('') || '<div class="empty">No hay resultados con ese filtro.</div>'}
+    ${l.length > 300 ? `<p class="small muted">Mostrando los 300 más recientes de ${l.length}. Usa el buscador o las fechas para encontrar uno anterior.</p>` : ''}</div>`;
+}
+function bResultados() {
+  document.querySelectorAll('[data-rr]').forEach(b => b.addEventListener('click', () => { UI.rr = b.dataset.rr; render(); }));
+  document.querySelectorAll('[data-re]').forEach(b => b.addEventListener('click', () => { UI.re = b.dataset.re; render(); }));
+  $('#rm')?.addEventListener('change', e => { UI.rm = e.target.value; render(); });
+  $('#rd')?.addEventListener('change', e => { UI.rd = e.target.value; render(); });
+  $('#rh')?.addEventListener('change', e => { UI.rh = e.target.value; render(); });
+  $('#rq').addEventListener('input', e => { UI.rq = e.target.value; render(); const i = $('#rq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); });
+}
+/* Un resultado: reporte de solo lectura para ver, imprimir o compartir. Aquí no se cambia nada. */
+const RES = () => S.ordenes[PARAM];
+function vRes() {
+  const o = RES();
+  if (!o) return `<div class="top"><a class="btn sm" href="#resultados">← Resultados</a></div><div class="card empty">Este resultado ya no está en la app (pudo archivarse en el respaldo del PC).</div>`;
+  const p = S.pacientes[o.pacId] || o.pac || {}, ok = conResultados(o), secs = seccionesDe(o);
+  UI.repSecs ??= new Set(secs);
+  const otras = Object.values(S.ordenes).filter(x => x.pacId === o.pacId && x.id !== o.id && (UI.re === 'todos' || conResultados(x))).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 10);
+  return `<div class="top"><a class="btn sm" href="#resultados">← Resultados</a><h1 style="flex:1;min-width:0">${esc(p.nombre || '')}</h1></div>
+   <div class="card" style="margin-bottom:12px">
+    <div class="small muted" style="margin-bottom:10px">Orden N° ${String(o.num).padStart(4, '0')} · ${fFecha(o.fecha)}${o.medico ? ` · Médico: ${esc(o.medico)}` : ''} <span class="pill ${ok ? 'st-listo' : 'st-proceso'}">${ok ? 'Listo' : 'En proceso'}</span></div>
+    ${ok ? '' : '<p class="small" style="color:var(--warn)">El laboratorio todavía no ha validado estos resultados: pueden faltar datos o cambiar.</p>'}
+    <div class="repact"><button class="btn p" id="resImp">Imprimir / PDF</button><button class="btn" id="cfgImp">⚙ Ajustar impresión</button>
+     <button class="btn wa" id="resWa">${WA_ICO} Compartir por WhatsApp</button>${esMedico() ? '' : `<a class="btn" href="#orden-${esc(o.id)}">Abrir la orden</a>`}</div>
+    ${secs.length > 1 ? `<div class="chips" style="margin-top:10px"><span class="small muted" style="align-self:center">Ver:</span>${secs.map(s => `<button class="chip ${UI.repSecs.has(s) ? 'on' : ''}" data-rs="${s}">${esc(cap(SECCIONES[s].n))}</button>`).join('')}</div>` : ''}
+    <label class="small" style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="sepPag" style="width:20px;min-height:20px" ${UI.sep ? 'checked' : ''}> Cada sección en una hoja aparte</label></div>
+   <div class="preview">${reporteHTML(o, UI.repSecs, UI.sep)}</div>
+   ${otras.length ? `<div class="card" style="margin-top:12px"><h2>Otros resultados de ${esc(p.nombre || 'este paciente')}</h2>${otras.map(filaRes).join('')}</div>` : ''}`;
+}
+function bRes() {
+  const o = RES(); if (!o) return;
+  document.querySelectorAll('[data-rs]').forEach(b => b.addEventListener('click', () => { const s = b.dataset.rs; UI.repSecs.has(s) ? UI.repSecs.delete(s) : UI.repSecs.add(s); render(); }));
+  $('#sepPag')?.addEventListener('change', e => { UI.sep = e.target.checked; render(); });
+  $('#resImp')?.addEventListener('click', () => imprimir(reporteHTML(RES(), UI.repSecs, UI.sep)));
+  $('#cfgImp')?.addEventListener('click', configImpresion);
+  $('#resWa')?.addEventListener('click', () => { const o = RES(), p = S.pacientes[o.pacId] || o.pac || {}, lab = S.cfg.labs[tipoLab(o)];
+    /* El personal lo envía al paciente como siempre; el médico elige a quién enviarlo */
+    const txt = esMedico() ? `Resultados de ${p.nombre || ''} · Orden N° ${String(o.num).padStart(4, '0')} del ${fFecha(o.fecha)} · ${lab.nombre}` : waTexto(o, false);
+    enviarImagenes(reporteHTML(o, UI.repSecs, UI.sep), nombreArchivo(`Resultados ${p.nombre || ''} ${String(o.num).padStart(4, '0')}`), txt,
+      esMedico() ? `https://wa.me/?text=${encodeURIComponent(txt)}` : waLink(o, false)); });
 }
 
 /* ================== ORDEN: RESULTADOS / PAGO / REPORTE ================== */
@@ -1861,7 +1970,7 @@ function vAjustes() {
   const labForm = t => { const l = c.labs[t]; return `<div class="card" style="margin-bottom:14px"><h2>${t==='humano'?'Laboratorio para personas':'Laboratorio veterinario (animales)'}</h2>
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:10px"><img src="${esc(l.logo)}" style="width:72px;height:72px;object-fit:contain;background:#fff;border-radius:50%"><label class="btn sm">Cambiar logo<input type="file" accept="image/*" data-logo="${t}" hidden></label></div>
     <div class="grid g2">${[['nombre','Nombre'],['lema','Lema / subtítulo'],['dir1','Dirección en reportes y recibos (línea 1)'],['dir2','Dirección en reportes y recibos (línea 2)'],['ubicacion','Ubicación para pacientes (WhatsApp y portal)'],['rif','R.I.F.'],['email','Correo'],['tel','Teléfonos']].map(([k,n])=>`<label class="f">${n}<input data-lab="${t}" data-lk="${k}" value="${esc(l[k])}"></label>`).join('')}</div></div>`; };
-  const tabs = [['lab','Laboratorio'],['usr','PIN de acceso'],['bs','Bolívares'],['bio','Bioanalista y recibos'],['precios','Precios'],['refs','Valores de referencia'],['opc','Opciones de exámenes'],['datos','Respaldo']];
+  const tabs = [['lab','Laboratorio'],['usr','PIN de acceso'],['med','Acceso de médicos'],['bs','Bolívares'],['bio','Bioanalista y recibos'],['precios','Precios'],['refs','Valores de referencia'],['opc','Opciones de exámenes'],['datos','Respaldo']];
   let body = '';
   if (UI.at === 'lab') body = labForm('humano') + labForm('veterinario') + `<div class="card">${NUVEX}</div>`;
   if (UI.at === 'usr') body = `<div class="card" style="max-width:520px"><h2>PIN de acceso</h2>
@@ -1870,6 +1979,17 @@ function vAjustes() {
       <label class="f">PIN nuevo (6 números)<input id="pinN" inputmode="numeric" maxlength="6" type="password" autocomplete="off"></label>
       <label class="f">Repite el PIN nuevo<input id="pinN2" inputmode="numeric" maxlength="6" type="password" autocomplete="off"></label>
       <button class="btn p" id="pinOk">Cambiar PIN</button></div></div>`;
+  if (UI.at === 'med') { const m = S.miembros[MED_EMAIL], activo = m && m.rol === 'medico';
+    const pinF = (id, t) => `<label class="f">${t}<input id="${id}" inputmode="numeric" maxlength="6" type="password" autocomplete="off"></label>`;
+    body = `<div class="card" style="max-width:560px"><h2>Acceso de médicos</h2>
+      <p class="muted small">Para los médicos que entran solo a ver resultados. Tienen su <b>propio PIN</b>, distinto al del laboratorio. Con ese PIN la app muestra solo <b>Resultados</b>: pueden buscar, ver, imprimir y compartir reportes, pero no ven caja, deudores, inventario ni ajustes, y no pueden cambiar nada.</p>
+      ${DB !== FireDB ? '<p class="small">Disponible cuando la app está conectada a la base de datos.</p>'
+      : activo ? `<p><span class="pill st-listo">● Activo</span> <span class="small muted">desde el ${fFecha(m.creado)}</span></p>
+        <p class="small muted">En el teléfono o PC del médico: abrir la app, tocar <b>“Soy médico · solo ver resultados”</b> y escribir el PIN de médicos. La primera vez necesita internet.</p>
+        <div class="grid" style="margin-top:10px">${pinF('pmA', 'PIN actual de médicos')}${pinF('pmN', 'PIN nuevo (6 números)')}${pinF('pmN2', 'Repite el PIN nuevo')}<button class="btn p" id="pmCambiar">Cambiar PIN de médicos</button></div>
+        <button class="btn d" id="pmQuitar" style="margin-top:14px">Desactivar acceso de médicos</button>`
+      : `<div class="grid" style="margin-top:10px">${pinF('pmN', 'PIN de médicos (6 números)')}${pinF('pmN2', 'Repite el PIN')}<button class="btn p" id="pmCrear">Activar acceso de médicos</button></div>
+        <p class="tiny muted" style="margin-top:8px">Se necesita internet. Comparte el PIN solo con los médicos.</p>`}</div>`; }
   if (UI.at === 'bs') body = `<div class="card"><h2>Pagos en bolívares</h2>
       <p class="muted">Los precios están en pesos. Cuando un paciente paga en bolívares, el personal escribe a mano los <b>Bs recibidos</b> y cuántos <b>pesos cubre</b> ese pago, según la tasa que maneje el laboratorio ese día. La app no calcula ninguna tasa.</p>
       <label class="f" style="margin-top:10px">Métodos de pago en bolívares (separados por coma)<input id="metsBs" value="${esc(c.metodosBs.join(', '))}"></label>
@@ -1932,6 +2052,17 @@ function bAjustes() {
     if (!navigator.onLine) return toast('Para cambiar el PIN se necesita internet');
     e.target.disabled = true; try { await FireDB.cambiarPin(a, n); guardarPinLocal(await hashPin(n)); toast('PIN cambiado'); render(); }
     catch(err) { e.target.disabled = false; toast(err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential' ? 'El PIN actual no es correcto' : 'No se pudo cambiar: ' + (err.code || err.message)); } });
+  const pinMedOk = async (n, n2) => { if (!/^\d{6}$/.test(n)) { toast('El PIN de médicos debe tener 6 números'); return false; } if (n !== n2) { toast('Los PIN no coinciden'); return false; }
+    if (await hashPin(n) === pinLocal()) { toast('Usa un PIN distinto al del laboratorio'); return false; } if (!navigator.onLine) { toast('Para esto se necesita internet'); return false; } return true; };
+  $('#pmCrear')?.addEventListener('click', async e => { const n = $('#pmN').value, n2 = $('#pmN2').value; if (!await pinMedOk(n, n2)) return;
+    e.target.disabled = true; e.target.textContent = 'Activando…';
+    try { await FireDB.activarMedicos(n); toast('Acceso de médicos activado'); render(); }
+    catch(err) { e.target.disabled = false; e.target.textContent = 'Activar acceso de médicos';
+      toast(err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential' ? 'Ya existía un PIN de médicos con otro número: escribe ese PIN para activarlo' : 'No se pudo activar: ' + (err.code || err.message)); } });
+  $('#pmCambiar')?.addEventListener('click', async e => { const a = $('#pmA').value, n = $('#pmN').value, n2 = $('#pmN2').value; if (!await pinMedOk(n, n2)) return;
+    e.target.disabled = true; try { await FireDB.cambiarPinMedicos(a, n); toast('PIN de médicos cambiado'); render(); }
+    catch(err) { e.target.disabled = false; toast(err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential' ? 'El PIN actual de médicos no es correcto' : 'No se pudo cambiar: ' + (err.code || err.message)); } });
+  $('#pmQuitar')?.addEventListener('click', () => confirmar('¿Desactivar el acceso de médicos? Los médicos ya no podrán entrar con su PIN.', async () => { await FireDB.quitarMiembro(MED_EMAIL); toast('Acceso de médicos desactivado'); }, 'Desactivar'));
   document.querySelectorAll('[data-rol]').forEach(s => s.addEventListener('change', async () => { const m = S.miembros[s.dataset.rol]; await FireDB.guardarMiembro({...m, rol: s.value}); toast('Rol actualizado'); }));
   document.querySelectorAll('[data-quitar]').forEach(b => b.addEventListener('click', () => confirmar(`¿Quitar el acceso de ${b.dataset.quitar}?`, async () => { await FireDB.quitarMiembro(b.dataset.quitar); toast('Acceso quitado'); }, 'Quitar')));
   $('#uAdd')?.addEventListener('click', async e => { const email = $('#uMail').value.trim().toLowerCase(), pass = $('#uPass').value, nombre = $('#uNom').value.trim();
@@ -2151,7 +2282,7 @@ function consumirInventario(o) {
 function menuMas() {
   const a = invAlertas();
   modal(`<div class="share-h"><h2 style="margin:0;flex:1">Más</h2><button class="btn sm" data-close>✕</button></div>
-    <div class="mas">${[['deudores','Deudores', (() => { const d = deudores(); return d.total ? `<span class="pill st-vencido">${cop(d.total)}</span>` : ''; })()],['pacientes','Pacientes',''],['inventario','Inventario', a.total ? `<span class="pill st-pendiente">${a.total} alerta${a.total>1?'s':''}</span>` : ''],...(esAdmin() ? [['ajustes','Ajustes','']] : [])].map(([k,n,x]) => `<a href="#${k}" class="mas-i">${svg(k)}<span>${n}</span>${x}</a>`).join('')}</div>
+    <div class="mas">${[['resultados','Resultados',''],['deudores','Deudores', (() => { const d = deudores(); return d.total ? `<span class="pill st-vencido">${cop(d.total)}</span>` : ''; })()],['pacientes','Pacientes',''],['inventario','Inventario', a.total ? `<span class="pill st-pendiente">${a.total} alerta${a.total>1?'s':''}</span>` : ''],...(esAdmin() ? [['ajustes','Ajustes','']] : [])].map(([k,n,x]) => `<a href="#${k}" class="mas-i">${svg(k)}<span>${n}</span>${x}</a>`).join('')}</div>
     <div class="mas-u"><span class="small muted">Acceso con PIN</span><button class="btn sm" id="lockM">🔒 Bloquear</button></div>${NUVEX}`);
   $('#lockM')?.addEventListener('click', () => { cerrarModal(); bloquear(); });
 }
