@@ -8,11 +8,13 @@ service cloud.firestore {
     function labDueno() { return request.auth != null && labCorreo() in ['acceso@cardiosalud-lab.app']; }
     function labMiembro(lab) { return request.auth != null && (labDueno() || exists(/databases/$(database)/documents/labs/$(lab)/miembros/$(labCorreo()))); }
     function labAdmin(lab) { return labDueno() || (labMiembro(lab) && get(/databases/$(database)/documents/labs/$(lab)/miembros/$(labCorreo())).data.rol == 'admin'); }
+    // Médicos (PIN de médicos): solo leen, no escriben nada.
+    function labMedico(lab) { return !labDueno() && get(/databases/$(database)/documents/labs/$(lab)/miembros/$(labCorreo())).data.get('rol', '') == 'medico'; }
 
     // Datos del laboratorio (pacientes, órdenes, caja, inventario…): solo con el PIN.
     match /labs/{lab}/{col}/{id} {
       allow read: if labMiembro(lab);
-      allow write: if labMiembro(lab) && !(col in ['miembros', 'meta']);
+      allow write: if labMiembro(lab) && !(col in ['miembros', 'meta']) && !labMedico(lab);
     }
     match /labs/{lab}/miembros/{email} {
       allow write: if labAdmin(lab);
