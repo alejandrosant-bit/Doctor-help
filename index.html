@@ -201,6 +201,12 @@ input.monto{font-size:26px;font-weight:800;min-height:56px;font-variant-numeric:
 .pinw{min-height:100vh;display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));background:var(--pri)}
 .pin-card{background:var(--card);border-radius:24px;padding:26px 22px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .pin-logo{width:92px;height:92px;object-fit:contain;background:#fff;border-radius:50%}.pin-card h2{margin:8px 0 2px}
+.reslock{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;margin-bottom:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px}.reslock .grow{flex:1 1 240px}
+.reslock.libre{border-color:var(--pri)}
+.resfs{border:0;padding:0;margin:0;min-width:0}.resfs[disabled]{pointer-events:none}#resZona:has(.resfs[disabled]){cursor:pointer}
+.resfs[disabled] input,.resfs[disabled] textarea,.resfs[disabled] select{color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1;background:transparent}
+.resfs[disabled] .sugs,.resfs[disabled] .edc{display:none}
+.pinres{text-align:center;max-width:320px;margin:0 auto;padding:6px 0 10px}.pinres h2{margin:4px 0}.pinres-i{font-size:34px}.pinres .pin-dots{min-height:20px}
 .pin-med{margin-top:14px;width:100%}.pin-med.on{background:var(--pri);border-color:var(--pri);color:#fff}
 .pin-dots{display:flex;gap:14px;justify-content:center;margin:18px 0 20px}.pin-dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--pri);transition:background .12s}.pin-dots i.on{background:var(--pri)}
 .pin-dots.shake{animation:shk .4s}@keyframes shk{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
@@ -955,7 +961,7 @@ const NAV = [['inicio','Inicio'],['nueva','Nueva orden'],['ordenes','Órdenes'],
 const NAV_TEL = ['inicio','nueva','ordenes','caja'];
 let ROUTE = 'inicio', PARAM = null, UI = {};
 function parseHash() { const h = (location.hash||'#inicio').slice(1); const m = h.match(/^(orden|paciente|res|r)-(.+)$/); if (m) { ROUTE = m[1]; PARAM = m[2]; } else { ROUTE = h || 'inicio'; PARAM = null; } }
-window.addEventListener('hashchange', () => { vaciarTodo(); cerrarModal(); const eraR = ROUTE === 'r'; parseHash(); if (eraR !== (ROUTE === 'r')) { location.reload(); return; } const keep = UI.carry; UI = keep || {}; render(); window.scrollTo(0,0); });
+window.addEventListener('hashchange', () => { vaciarTodo(); quitarPase(); cerrarModal(); const eraR = ROUTE === 'r'; parseHash(); if (eraR !== (ROUTE === 'r')) { location.reload(); return; } const keep = UI.carry; UI = keep || {}; render(); window.scrollTo(0,0); });
 const go = h => { location.hash = h; };
 
 let softT;
@@ -1039,11 +1045,59 @@ async function entrarPin(pin) {
 }
 let ultimaActividad = Date.now(), ocultoDesde = 0;
 const MIN_BLOQUEO = 10;
-function bloquear() { vaciarTodo(); cerrarModal(); S.bloqueado = true; pinBuf = ''; render(); }
+function bloquear() { vaciarTodo(); quitarPase(); cerrarModal(); S.bloqueado = true; pinBuf = ''; render(); }
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { ultimaActividad = Date.now(); }, true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) ocultoDesde = Date.now();
   else if (ocultoDesde && !S.bloqueado && Date.now() - ocultoDesde > MIN_BLOQUEO * 60000) bloquear(); });
 setInterval(() => { if (!S.bloqueado && S.user && Date.now() - ultimaActividad > 30 * 60000) bloquear(); }, 60000);
+
+/* ================== PIN DE RESULTADOS ==================
+   Los resultados se ven, imprimen y envían sin PIN; para cargarlos, cambiarlos o borrarlos se pide este PIN (4 números).
+   El permiso vale solo para la orden abierta: se quita al salir de ella, al bloquear la app o tras 5 minutos sin tocar nada.
+   La huella del PIN va en la configuración del laboratorio, así el mismo PIN sirve en todos los equipos y también sin internet. */
+const PIN_RES_INICIAL = '1b1922b945e35f5875b47d7a64425d8f45936485bc1c186459357691c6c20f44';
+const PASE_MIN = 5, INTENTOS_KEY = 'lab_pinres_int';
+let pasePin = null;
+const resLibre = id => !!pasePin && pasePin.id === id && Date.now() - pasePin.t < PASE_MIN * 60000;
+const quitarPase = () => { pasePin = null; };
+const tieneRes = o => !!o && (Object.values(o.res || {}).some(v => v !== '' && v != null) || !!String(o.obs || '').trim());
+const pinResOk = async pin => await hashPin(pin) === (S.cfg.pinRes || PIN_RES_INICIAL);
+const intentosPin = () => { try { return JSON.parse(localStorage.getItem(INTENTOS_KEY)) || {n: 0, hasta: 0}; } catch(e) { return {n: 0, hasta: 0}; } };
+const guardarIntentos = x => { try { localStorage.setItem(INTENTOS_KEY, JSON.stringify(x)); } catch(e) {} };
+/* Pide el PIN y, si es correcto, ejecuta la acción. En una orden abierta deja además el permiso para seguir trabajando en ella. */
+function conPinRes(accion, motivo = 'Para cargar o cambiar resultados', alCancelar) {
+  if (ROUTE === 'orden' && resLibre(PARAM)) return accion();
+  let buf = '', ocupado = false, listo = false;
+  modal(`<div class="pinres"><div class="pinres-i">🔒</div><h2>PIN de resultados</h2><p class="muted small" id="prMsg">${esc(motivo)}</p>
+    <div class="pin-dots" id="prDots"></div>
+    <div class="pin-pad">${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" data-pr="${n}">${n}</button>`).join('')}<span></span><button type="button" data-pr="0">0</button><button type="button" data-pr="del" aria-label="Borrar">⌫</button></div>
+    <button type="button" class="btn" data-close style="margin-top:16px">Cancelar</button></div>`);
+  const dots = $('#prDots'), abierto = () => dots.isConnected && $('#modal').classList.contains('on');
+  const pintar = (msg, mal) => { dots.innerHTML = [0,1,2,3].map(i => `<i class="${i < buf.length ? 'on' : ''}"></i>`).join('');
+    if (msg != null) { const m = $('#prMsg'); m.textContent = msg; m.style.color = mal ? 'var(--hi)' : ''; }
+    if (mal) { dots.classList.remove('shake'); void dots.offsetWidth; dots.classList.add('shake'); } };
+  const tecla = async k => {
+    if (ocupado || !abierto()) return;
+    const esp = intentosPin(); if (esp.hasta > Date.now()) { buf = ''; return pintar(`Demasiados intentos. Espera ${Math.ceil((esp.hasta - Date.now()) / 1000)} segundos.`, true); }
+    if (k === 'del') buf = buf.slice(0, -1); else if (buf.length < 4) buf += k;
+    pintar(); if (buf.length < 4) return;
+    ocupado = true; const bien = await pinResOk(buf); ocupado = false; buf = '';
+    if (!abierto()) return;
+    if (!bien) { const n = (esp.hasta ? 0 : esp.n) + 1; guardarIntentos(n >= 5 ? {n: 0, hasta: Date.now() + 60000} : {n, hasta: 0}); return pintar(n >= 5 ? 'Demasiados intentos. Espera 1 minuto.' : 'PIN incorrecto', true); }
+    guardarIntentos({n: 0, hasta: 0}); listo = true; if (ROUTE === 'orden') pasePin = {id: PARAM, t: Date.now()};
+    cerrarModal(); accion();
+  };
+  const teclado = e => { if (!abierto()) return fin(); if (/^\d$/.test(e.key)) { e.preventDefault(); tecla(e.key); } else if (e.key === 'Backspace') { e.preventDefault(); tecla('del'); } };
+  const obs = new MutationObserver(() => { if (!abierto()) fin(); });
+  const fin = () => { document.removeEventListener('keydown', teclado); obs.disconnect(); if (!listo) { listo = true; alCancelar?.(); } };
+  document.addEventListener('keydown', teclado); obs.observe($('#modal'), {attributes: true, attributeFilter: ['class']});
+  document.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => tecla(b.dataset.pr));
+  document.activeElement?.blur?.(); pintar();
+}
+const vencerPase = () => { if (!pasePin || resLibre(pasePin.id)) return; quitarPase(); vaciarTodo(); if (!S.bloqueado && ROUTE === 'orden' && !$('#modal').classList.contains('on')) render(); };
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { vencerPase(); if (pasePin) pasePin.t = Date.now(); }, true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) vencerPase(); });
+setInterval(vencerPase, 15000);
 
 function vLogin() { return `<div class="login card"><img src="${esc(S.cfg.labs.humano.logo)}" width="110" alt="">
   <h2 style="margin-top:10px">Laboratorio Cardiosalud</h2><p class="muted">Ingresa con tu usuario del laboratorio</p>
@@ -1350,10 +1404,13 @@ function campo(o, f, v) {
 function tabRes(o) {
   const v = valores(o), cards = o.pruebas.map(id => PRUEBA[id]).filter(p => p && !p.serv);
   if (!cards.length) return '<div class="empty card">Esta orden solo tiene servicios (no llevan resultados).</div>';
-  return cards.map(p => `<div class="card pcard"><header><h3>${esc(p.n)}</h3><span class="tiny muted">${esc(SECCIONES[p.s].n)}</span></header>
+  const libre = resLibre(o.id);
+  return `<div class="reslock ${libre ? 'libre' : ''}"><span class="grow">${libre ? '🔓 <b>Resultados desbloqueados</b> en esta orden. Se vuelven a bloquear solos al salir.' : '🔒 <b>Resultados protegidos.</b> Para cargarlos o cambiarlos se necesita el PIN de resultados.'}</span>
+     <button type="button" class="btn sm ${libre ? '' : 'p'}" id="${libre ? 'resCerrar' : 'resAbrir'}">${libre ? 'Bloquear' : 'Desbloquear'}</button></div>
+   <div id="resZona"><fieldset class="resfs" ${libre ? '' : 'disabled'}>` + cards.map(p => `<div class="card pcard"><header><h3>${esc(p.n)}</h3><span class="tiny muted">${esc(SECCIONES[p.s].n)}</span></header>
      <div class="fields">${camposDe(p, o).map(f => (f.sub?`<div class="sub">${esc(f.sub)}</div>`:'') + campo(o, f, v)).join('')}</div></div>`).join('')
-   + `<div class="card"><label class="f">Observaciones del reporte<textarea id="obsR" placeholder="Se imprimen al final del reporte">${esc(o.obs)}</textarea></label></div>
-   <div class="sticky-bar"><span class="small muted grow" style="align-self:center" id="saveSt">Los cambios se guardan solos</span>
+   + `<div class="card"><label class="f">Observaciones del reporte<textarea id="obsR" placeholder="Se imprimen al final del reporte">${esc(o.obs)}</textarea></label></div></fieldset></div>
+   <div class="sticky-bar"><span class="small muted grow" style="align-self:center" id="saveSt">${libre ? 'Los cambios se guardan solos' : '🔒 Resultados bloqueados'}</span>
    <button class="btn" id="verRep">Ver reporte</button><button class="btn p" id="validar">Validar y marcar listo</button></div>`;
 }
 function tabPago(o) {
@@ -1578,7 +1635,11 @@ function editarExamenes(o) {
   bind(); $('#mq').oninput = e => { q = e.target.value; $('#ml').innerHTML = lista(); bind(); };
   $('#mok').onclick = () => { if (!sel.size) return toast('La orden debe tener al menos un examen');
     const pruebas = [...sel], precios = preciosOrden(pruebas, (S.pacientes[o.pacId] || o.pac || {}).tipo).precios;
-    DB.patch('ordenes', o.id, {pruebas, precios}); UI.repSecs = null; cerrarModal(); toast('Exámenes actualizados'); render(); };
+    const guardar = () => { DB.patch('ordenes', o.id, {pruebas, precios}); UI.repSecs = null; cerrarModal(); toast('Exámenes actualizados'); render(); };
+    /* Quitar un examen que ya tiene resultados los saca del reporte: también pide el PIN */
+    const res = S.ordenes[o.id]?.res || {}, quedan = new Set(pruebas.flatMap(x => (PRUEBA[x]?.f || []).map(f => f.k)));
+    const pierde = o.pruebas.filter(x => !sel.has(x) && (PRUEBA[x]?.f || []).some(f => (res[f.k] ?? '') !== '' && !quedan.has(f.k)));
+    pierde.length ? conPinRes(guardar, `Vas a quitar resultados ya cargados: ${pierde.map(x => PRUEBA[x].n).join(', ')}`, () => toast('No se cambió nada')) : guardar(); };
 }
 
 function bOrden() {
@@ -1587,7 +1648,13 @@ function bOrden() {
   document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { vaciar(id); UI.tab = b.dataset.tab; UI.mm_pg = null; render(); }));
   document.querySelectorAll('[data-estado]').forEach(b => b.addEventListener('click', () => { vaciar(id); const e = b.dataset.estado, f = {estado:e};
     if (e === 'entregado') f.entregado = ahoraISO(); if (e === 'listo') f.validado = ahoraISO(); DB.patch('ordenes', id, f); if (e === 'listo' || e === 'entregado') alValidar(ORD()); render(); }));
-  $('#perfil').addEventListener('change', e => { DB.patch('ordenes', id, {perfil:e.target.value}); render(); });
+  $('#perfil').addEventListener('change', e => { const v = e.target.value; e.target.value = ORD().perfil;
+    conPinRes(() => { DB.patch('ordenes', id, {perfil: v}); render(); }, 'Cambiar los valores de referencia cambia lo que sale ALTO o BAJO'); });
+  $('#resAbrir')?.addEventListener('click', () => conPinRes(render));
+  $('#resCerrar')?.addEventListener('click', () => { vaciar(id); quitarPase(); render(); });
+  /* Tocar un resultado bloqueado pide el PIN y, al abrir, deja listo ese mismo campo */
+  if (!resLibre(id)) $('#resZona')?.addEventListener('click', e => { const f = [...document.querySelectorAll('#resZona .fld')].find(x => { const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }), k = f?.dataset.fk;
+    conPinRes(() => { render(); const i = k && document.querySelector(`#resZona input[data-k="${k}"], #resZona textarea[data-k="${k}"]`); i?.focus({preventScroll: true}); if (i?.tagName === 'INPUT') i.select(); }); });
   $('#numDiaO')?.addEventListener('change', e => { const v = e.target.value.replace(/[^\dA-Za-z-]/g, '').trim(); const o = ORD(), dia = o.fecha.slice(0,10);
     const rep = v && ordenesDelDia(dia).find(x => x.id !== o.id && String(x.numDia) === v);
     DB.patch('ordenes', id, {numDia: v || BORRAR}); toast(rep ? `Ojo: el N° ${v} también lo tiene ${S.pacientes[rep.pacId]?.nombre || rep.pac?.nombre}` : 'N° del día guardado'); if (o.token && o.validado) publicar(ORD()); });
@@ -1597,7 +1664,7 @@ function bOrden() {
       el.classList.remove('H','L','X'); if (fl) el.classList.add(fl);
       if (f.t === 'calc') { const c = el.querySelector('[data-calc]'); if (c) c.textContent = v[f.k]==null?'—':fmtRes(f, v[f.k]); }
       else { const lb = el.querySelector('.lb'); lb.querySelector('.flag')?.remove(); if (fl) lb.insertAdjacentHTML('beforeend', `<span class="flag ${fl}">${fl==='H'?'ALTO':fl==='L'?'BAJO':'POSITIVO'}</span>`); } } };
-  const set = (k, val) => { const f = {['res.'+k]: String(val).trim() === '' ? BORRAR : val}; if (ORD().estado === 'pendiente') f.estado = 'proceso'; encolar(id, f); refrescar(); };
+  const set = (k, val) => { if (!resLibre(id)) return conPinRes(render, undefined, render); const f = {['res.'+k]: String(val).trim() === '' ? BORRAR : val}; if (ORD().estado === 'pendiente') f.estado = 'proceso'; encolar(id, f); refrescar(); };
   document.querySelectorAll('#tabc [data-edc]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.edc, o = ORD(), f = CAMPO[k], x = valores(o)[k];
     const d = f.dec ?? (refMax(f) >= 1000 ? 0 : refMax(f) && refMax(f) < 10 ? 2 : 1);
     set(k, x == null ? '' : String(+x.toFixed(d)).replace('.', ',')); vaciarTodo(); render(); setTimeout(() => { const i = document.querySelector(`#tabc input[data-k="${k}"]`); i?.focus(); i?.select(); }, 50); }));
@@ -1608,7 +1675,7 @@ function bOrden() {
   document.querySelectorAll('#tabc .chip[data-k]').forEach(b => b.addEventListener('click', () => { b.parentElement.querySelectorAll('.chip').forEach(x=>x.classList.remove('on')); b.classList.add('on'); set(b.dataset.k, b.dataset.v); }));
   document.querySelectorAll('[data-sk]').forEach(b => b.addEventListener('click', () => { const el = document.querySelector(`[data-k="${b.dataset.sk}"]`);
     el.value = b.dataset.add && el.value.trim() ? el.value.trim().replace(/[.,;]$/, '') + ', ' + b.textContent : b.textContent; set(b.dataset.sk, el.value); }));
-  $('#obsR')?.addEventListener('input', e => encolar(id, {obs: e.target.value}));
+  $('#obsR')?.addEventListener('input', e => resLibre(id) ? encolar(id, {obs: e.target.value}) : conPinRes(render, undefined, render));
   $('#verRep')?.addEventListener('click', () => { vaciar(id); UI.tab = 'rep'; render(); scrollTo(0,0); });
   $('#validar')?.addEventListener('click', () => { vaciar(id); const {tot, ok} = llenos(ORD());
     const fin = () => { DB.patch('ordenes', id, {estado:'listo', validado:ahoraISO()}); alValidar(ORD()); toast('Resultados validados'); UI.tab = 'rep'; render(); scrollTo(0,0); };
@@ -1626,7 +1693,8 @@ function bOrden() {
     $('#impRec').onclick = () => imprimir(reciboHTML(ORD())); ajustarHojas(); });
   $('#editEx')?.addEventListener('click', () => editarExamenes(ORD()));
   $('#descO')?.addEventListener('change', e => { DB.patch('ordenes', id, {desc: +e.target.value.replace(/\D/g,'') || 0}); render(); });
-  $('#delOrden')?.addEventListener('click', () => confirmar(`¿Eliminar la orden N° ${String(ORD().num).padStart(4,'0')}? Se borran sus resultados y pagos.`, () => { const tk = ORD().token; if (tk) DB.del('publicos', tk); DB.del('ordenes', id); toast('Orden eliminada'); go('ordenes'); }, 'Eliminar'));
+  $('#delOrden')?.addEventListener('click', () => confirmar(`¿Eliminar la orden N° ${String(ORD().num).padStart(4,'0')}? Se borran sus resultados y pagos.`, () => { const borrar = () => { vaciar(id); const tk = ORD().token; if (tk) DB.del('publicos', tk); DB.del('ordenes', id); toast('Orden eliminada'); go('ordenes'); };
+    tieneRes(ORD()) ? conPinRes(borrar, 'Esta orden ya tiene resultados cargados') : borrar(); }, 'Eliminar'));
   bindMontoMetodo('pg');
   $('#addPago')?.addEventListener('click', () => { const m = leerMontoMetodo('pg'); if (typeof m === 'string') return toast(m); if (!m) return toast('Escribe el monto');
     DB.patch('ordenes', id, {pagos: [...(ORD().pagos||[]), {...m, fecha:ahoraISO()}]}); UI.mm_pg = null; toast('Pago registrado'); render(); });
@@ -1687,10 +1755,11 @@ function eliminarPaciente(p) {
     <label class="f" style="margin-top:10px">Para confirmar, escribe <b>ELIMINAR</b><input id="dpok" autocomplete="off"></label>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn" data-close>Cancelar</button><button class="btn d" id="dpgo" disabled>Eliminar paciente</button></div>`);
   $('#dpok').oninput = () => { $('#dpgo').disabled = $('#dpok').value.trim().toUpperCase() !== 'ELIMINAR'; };
-  $('#dpgo').onclick = () => { vaciarTodo();
+  $('#dpgo').onclick = () => { vaciarTodo(); const borrar = () => {
     for (const {o, x} of pagos) DB.put('caja', {id: uid(), tipo: 'ingreso', fecha: x.fecha, monto: +x.monto || 0, metodo: x.metodo, ...(x.moneda === 'VES' ? {moneda: 'VES', montoBs: x.montoBs} : {}), concepto: `Orden N° ${String(o.num).padStart(4,'0')} · ${p.nombre} (paciente eliminado)`, cat: 'Órdenes'});
     for (const o of ords) { if (o.token) DB.del('publicos', o.token); DB.del('ordenes', o.id); }
     DB.del('pacientes', p.id); cerrarModal(); toast('Paciente eliminado'); go('pacientes'); };
+    ords.some(tieneRes) ? conPinRes(borrar, 'Este paciente tiene resultados cargados') : borrar(); };
 }
 function bPaciente() {
   const p = S.pacientes[PARAM]; if (!p) return;
@@ -1990,7 +2059,13 @@ function vAjustes() {
       <div class="grid"><label class="f">PIN actual<input id="pinA" inputmode="numeric" maxlength="6" type="password" autocomplete="off"></label>
       <label class="f">PIN nuevo (6 números)<input id="pinN" inputmode="numeric" maxlength="6" type="password" autocomplete="off"></label>
       <label class="f">Repite el PIN nuevo<input id="pinN2" inputmode="numeric" maxlength="6" type="password" autocomplete="off"></label>
-      <button class="btn p" id="pinOk">Cambiar PIN</button></div></div>`;
+      <button class="btn p" id="pinOk">Cambiar PIN</button></div></div>
+    <div class="card" style="max-width:520px;margin-top:14px"><h2>PIN de resultados</h2>
+      <p class="muted small">Sin este PIN se puede trabajar en todo lo demás (órdenes, pagos, caja, imprimir y enviar), pero no cargar, cambiar ni borrar resultados. Es el mismo en todos los equipos.</p>
+      <div class="grid"><label class="f">PIN de resultados actual<input id="prA" inputmode="numeric" maxlength="4" type="password" autocomplete="off"></label>
+      <label class="f">PIN nuevo (4 números)<input id="prN" inputmode="numeric" maxlength="4" type="password" autocomplete="off"></label>
+      <label class="f">Repite el PIN nuevo<input id="prN2" inputmode="numeric" maxlength="4" type="password" autocomplete="off"></label>
+      <button class="btn p" id="prOk">Cambiar PIN de resultados</button></div></div>`;
   if (UI.at === 'med') { const m = S.miembros[MED_EMAIL], activo = m && m.rol === 'medico';
     const pinF = (id, t) => `<label class="f">${t}<input id="${id}" inputmode="numeric" maxlength="6" type="password" autocomplete="off"></label>`;
     body = `<div class="card" style="max-width:560px"><h2>Acceso de médicos</h2>
@@ -2063,6 +2138,11 @@ function bAjustes() {
     if (!navigator.onLine) return toast('Para cambiar el PIN se necesita internet');
     e.target.disabled = true; try { await FireDB.cambiarPin(a, n); guardarPinLocal(await hashPin(n)); toast('PIN cambiado'); render(); }
     catch(err) { e.target.disabled = false; toast(err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential' ? 'El PIN actual no es correcto' : 'No se pudo cambiar: ' + (err.code || err.message)); } });
+  $('#prOk')?.addEventListener('click', async () => { const a = $('#prA').value, n = $('#prN').value, n2 = $('#prN2').value, esp = intentosPin();
+    if (esp.hasta > Date.now()) return toast('Demasiados intentos. Espera 1 minuto.');
+    if (!/^\d{4}$/.test(n)) return toast('El PIN nuevo debe tener 4 números'); if (n !== n2) return toast('Los PIN nuevos no coinciden');
+    if (!await pinResOk(a)) { const k = (esp.hasta ? 0 : esp.n) + 1; guardarIntentos(k >= 5 ? {n: 0, hasta: Date.now() + 60000} : {n: k, hasta: 0}); return toast('El PIN de resultados actual no es correcto'); }
+    guardarIntentos({n: 0, hasta: 0}); c.pinRes = await hashPin(n); await save('PIN de resultados cambiado'); render(); });
   const pinMedOk = async (n, n2) => { if (!/^\d{6}$/.test(n)) { toast('El PIN de médicos debe tener 6 números'); return false; } if (n !== n2) { toast('Los PIN no coinciden'); return false; }
     if (await hashPin(n) === pinLocal()) { toast('Usa un PIN distinto al del laboratorio'); return false; } if (!navigator.onLine) { toast('Para esto se necesita internet'); return false; } return true; };
   $('#pmCrear')?.addEventListener('click', async e => { const n = $('#pmN').value, n2 = $('#pmN2').value; if (!await pinMedOk(n, n2)) return;
@@ -2127,9 +2207,9 @@ function bAjustes() {
   $('#exp')?.addEventListener('click', async () => { const {blob, ext} = await comprimir(JSON.stringify({tipo:'respaldo-laboratorio', version:1, creado:ahoraISO(), pacientes:S.pacientes, ordenes:S.ordenes, caja:S.caja, turnos:S.turnos, cfg:S.cfg}));
     if (descargar(blob, `${nombreResp('respaldo-completo')}${ext}`)) toast(`Respaldo descargado (${kb(blob.size)})`); });
   $('#imp')?.addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let d; try { d = await leerRespaldo(f); } catch(err) { return toast('Archivo no válido'); }
-    confirmar(`¿Restaurar a la nube ${Object.keys(d.pacientes||{}).length} pacientes y ${Object.keys(d.ordenes||{}).length} órdenes?`, () => {
+    confirmar(`¿Restaurar a la nube ${Object.keys(d.pacientes||{}).length} pacientes y ${Object.keys(d.ordenes||{}).length} órdenes?`, () => conPinRes(() => {
       for (const p of Object.values(d.pacientes||{})) DB.put('pacientes', p); for (const o of Object.values(d.ordenes||{})) DB.put('ordenes', o); for (const m of Object.values(d.caja||{})) DB.put('caja', m); for (const x of Object.values(d.turnos||{})) DB.put('turnos', x);
-      if (d.cfg) DB.setCfg(mergeCfg(d.cfg)); toast('Respaldo restaurado'); render(); }, 'Restaurar'); });
+      if (d.cfg) DB.setCfg(mergeCfg(d.cfg)); toast('Respaldo restaurado'); render(); }, 'Restaurar un respaldo reemplaza resultados'), 'Restaurar'); });
   $('#reset')?.addEventListener('click', () => confirmar('¿Borrar todos los datos del demo?', () => { try { localStorage.removeItem(DemoDB.key); } catch(e) {} DemoDB.mem = null; S.pacientes = {}; S.ordenes = {}; S.caja = {}; S.turnos = {}; S.inventario = {}; S.invmov = {}; S.publicos = {}; S.cfg = clone(DEF_CFG); seed(); go('inicio'); render(); }));
 }
 

@@ -140,3 +140,9 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 
 ## Fórmula diferencial en números enteros
 - Segmentados, linfocitos, eosinófilos y monocitos/MID de la hematología, y el contaje diferencial manual del frotis, salen en el resultado como número entero (60, 35, 5). Si se escribe con decimales, se redondea solo al mostrarlo; el valor guardado no cambia.
+
+## PIN de resultados
+- Los resultados se ven, imprimen y envían sin PIN, pero para **cargarlos, cambiarlos o borrarlos** se pide el **PIN de resultados** (4 números). Todo lo demás (órdenes, pagos, caja, estados, imprimir, enviar) funciona sin él.
+- También lo piden: observaciones del reporte, *Editar cálculo*, cambiar los valores de referencia de la orden, quitar un examen que ya tiene resultados, eliminar una orden o un paciente con resultados y restaurar un respaldo.
+- El permiso vale solo para la orden abierta: se quita al salir de ella, al bloquear la app o tras 5 minutos sin tocar nada. Tras 5 intentos fallidos hay que esperar 1 minuto.
+- Se cambia en **Ajustes → PIN de acceso → PIN de resultados** (pide el actual). Es el mismo en todos los equipos y funciona sin internet.
