@@ -141,6 +141,11 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 ## Fórmula diferencial en números enteros
 - Segmentados, linfocitos, eosinófilos y monocitos/MID de la hematología, y el contaje diferencial manual del frotis, salen en el resultado como número entero (60, 35, 5). Si se escribe con decimales, se redondea solo al mostrarlo; el valor guardado no cambia.
 
+## Observación por reporte
+- Cada reporte (hematología, frotis, coagulación, química, etc.) tiene su propia casilla **Observación** en la pestaña Resultados, debajo de su último examen. Sale impresa dentro de ese reporte, tanto en hoja separada como todo junto, y en el enlace del paciente.
+- La **Observación general** sigue existiendo: sale al final de la última hoja. Si una nota es de un solo reporte, va en la casilla de ese reporte.
+- Las notas automáticas de un examen (por ejemplo, la del dímero D) salen en el reporte de ese examen.
+
 ## PIN de resultados
 - Los resultados se ven, imprimen y envían sin PIN, pero para **cargarlos, cambiarlos o borrarlos** se pide el **PIN de resultados** (4 números). Todo lo demás (órdenes, pagos, caja, estados, imprimir, enviar) funciona sin él.
 - También lo piden: observaciones del reporte, *Editar cálculo*, cambiar los valores de referencia de la orden, quitar un examen que ya tiene resultados, eliminar una orden o un paciente con resultados y restaurar un respaldo.

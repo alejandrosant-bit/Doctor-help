@@ -237,7 +237,7 @@ select.inl,input.inl{width:auto;min-height:36px;padding:4px 8px;display:inline-b
 .sh-sec td{padding:3.5px 6px;border-bottom:1px dotted #ccc;vertical-align:top}
 .sh-sec td.v{font-weight:700;white-space:nowrap}.sh-sec td.v.H,.sh-sec td.v.L,.sh-sec td.v.X{color:#b00}
 .sh-sec td.rf{font-size:11.5px;color:#333}.sh-sec tr.subr td{font-weight:800;color:#6d3a9c;border:0;padding-top:8px}
-.sh-obs{margin-top:12px;font-size:12.5px}
+.sh-obs{margin-top:12px;font-size:12.5px}.sh-sec .sh-obs-sec{margin-top:6px}
 .sh-firma{margin-top:26px;display:flex;justify-content:flex-end;break-inside:avoid}.sh-firma div{text-align:center;font-size:12px}.sh-firma img{width:200px;display:block}
 .sh-foot{margin-top:16px;border-top:1px solid #ccc;padding-top:6px;font-size:10.5px;color:#666;display:flex;justify-content:space-between}
 #print{display:none}
@@ -1060,7 +1060,7 @@ const PASE_MIN = 5, INTENTOS_KEY = 'lab_pinres_int';
 let pasePin = null;
 const resLibre = id => !!pasePin && pasePin.id === id && Date.now() - pasePin.t < PASE_MIN * 60000;
 const quitarPase = () => { pasePin = null; };
-const tieneRes = o => !!o && (Object.values(o.res || {}).some(v => v !== '' && v != null) || !!String(o.obs || '').trim());
+const tieneRes = o => !!o && (Object.values(o.res || {}).some(v => v !== '' && v != null) || !!String(o.obs || '').trim() || Object.values(o.obsS || {}).some(v => String(v || '').trim()));
 const pinResOk = async pin => await hashPin(pin) === (S.cfg.pinRes || PIN_RES_INICIAL);
 const intentosPin = () => { try { return JSON.parse(localStorage.getItem(INTENTOS_KEY)) || {n: 0, hasta: 0}; } catch(e) { return {n: 0, hasta: 0}; } };
 const guardarIntentos = x => { try { localStorage.setItem(INTENTOS_KEY, JSON.stringify(x)); } catch(e) {} };
@@ -1407,9 +1407,10 @@ function tabRes(o) {
   const libre = resLibre(o.id);
   return `<div class="reslock ${libre ? 'libre' : ''}"><span class="grow">${libre ? '🔓 <b>Resultados desbloqueados</b> en esta orden. Se vuelven a bloquear solos al salir.' : '🔒 <b>Resultados protegidos.</b> Para cargarlos o cambiarlos se necesita el PIN de resultados.'}</span>
      <button type="button" class="btn sm ${libre ? '' : 'p'}" id="${libre ? 'resCerrar' : 'resAbrir'}">${libre ? 'Bloquear' : 'Desbloquear'}</button></div>
-   <div id="resZona"><fieldset class="resfs" ${libre ? '' : 'disabled'}>` + cards.map(p => `<div class="card pcard"><header><h3>${esc(p.n)}</h3><span class="tiny muted">${esc(SECCIONES[p.s].n)}</span></header>
-     <div class="fields">${camposDe(p, o).map(f => (f.sub?`<div class="sub">${esc(f.sub)}</div>`:'') + campo(o, f, v)).join('')}</div></div>`).join('')
-   + `<div class="card"><label class="f">Observaciones del reporte<textarea id="obsR" placeholder="Se imprimen al final del reporte">${esc(o.obs)}</textarea></label></div></fieldset></div>
+   <div id="resZona"><fieldset class="resfs" ${libre ? '' : 'disabled'}>` + cards.map((p, i) => `<div class="card pcard"><header><h3>${esc(p.n)}</h3><span class="tiny muted">${esc(SECCIONES[p.s].n)}</span></header>
+     <div class="fields">${camposDe(p, o).map(f => (f.sub?`<div class="sub">${esc(f.sub)}</div>`:'') + campo(o, f, v)).join('')}</div></div>`
+     + (cards.slice(i + 1).some(q => q.s === p.s) ? '' : `<div class="card obs-sec"><label class="f">Observación · ${esc(cap(SECCIONES[p.s].n))}<textarea data-obs="${p.s}" placeholder="Sale impresa solo en el reporte de ${esc(cap(SECCIONES[p.s].n))}">${esc(o.obsS?.[p.s] || '')}</textarea></label></div>`)).join('')
+   + `<div class="card"><label class="f">Observación general<textarea id="obsR" placeholder="Sale al final de la última hoja. Si es de un solo reporte, escríbela en la casilla de ese reporte.">${esc(o.obs)}</textarea></label></div></fieldset></div>
    <div class="sticky-bar"><span class="small muted grow" style="align-self:center" id="saveSt">${libre ? 'Los cambios se guardan solos' : '🔒 Resultados bloqueados'}</span>
    <button class="btn" id="verRep">Ver reporte</button><button class="btn p" id="validar">Validar y marcar listo</button></div>`;
 }
@@ -1482,12 +1483,13 @@ function reporteHTML(o, filtro, separar) {
       if (f.t === 'area') out.push(`<tr><td><b>${esc(f.n)}:</b></td><td colspan="3">${esc(x).replace(/\n/g,'<br>')}</td></tr>`);
       else out.push(`<tr><td>${esc(f.n)}</td><td class="v ${fl}">${shown}${fl==='H'?' ↑':fl==='L'?' ↓':''}</td><td class="u">${esc(f.u||'')}</td><td class="rf">${esc(rt)}${f.u && rt ? `<span class="ru"> ${esc(f.u)}</span>` : ''}</td></tr>`); }
     return hayFila ? [sub, ...out] : []; }).join('');
-  const notas = [...new Set(o.pruebas.flatMap(id => (PRUEBA[id]?.f || []).filter(f => f.nota && v[f.k] != null && v[f.k] !== '').map(f => f.nota)))];
+  const notasDe = ps => [...new Set(ps.flatMap(p => (p.f || []).filter(f => f.nota && v[f.k] != null && v[f.k] !== '').map(f => f.nota)))];
+  const obsSec = (s, ps) => { const t = String(o.obsS?.[s] || '').trim(), n = notasDe(ps); return t || n.length ? `<div class="sh-obs sh-obs-sec"><b>OBSERVACIÓN:</b> ${[esc(t).replace(/\n/g, '<br>'), ...n.map(esc)].filter(Boolean).join(' ')}</div>` : ''; };
   const qrUrl = o.token && S.cfg.portal !== false ? urlPortal(o.token) : '', qr = qrUrl ? `<div class="sh-qr${qrUrl.length > 300 ? ' big' : ''}"><img src="${qrImg(qrUrl)}" alt="QR"><div><b>Resultados en línea</b><br>Escanee para ver o verificar este resultado.<br><span>Código: ${esc(o.token.slice(0,8).toUpperCase())}</span></div></div>` : '';
   const firma = `<div class="sh-firma">${qr}<div>${bio.firma?`<img src="${esc(bio.firma)}" alt="Firma">`:'<div style="height:60px"></div>'}<div style="border-top:1px solid #555;padding-top:3px">${esc(bio.nombre || '')} ${esc(bio.cargo || '')}</div></div></div>`;
   const pie = `<div class="sh-foot"><span>${esc(lab.nombre)} · ${esc(S.cfg.horario)}</span><span>Impreso ${fFecha(hoyISO())}</span></div>`;
-  const bloque = ([s, ps]) => { const f = filas(ps); return `<div class="sh-sec"><h4>${esc(SECCIONES[s].n)}${o.perfil === 'neonato' && s === 'hem' ? ' · NEONATOS (HASTA 28 DÍAS)' : ''}</h4>${f ? `<table><thead><tr><th style="width:42%">PRUEBA</th><th>RESULTADO</th><th class="u">UNIDAD</th><th>VALOR DE REFERENCIA</th></tr></thead><tbody>${f}</tbody></table>` : '<p class="sh-pend">Resultados pendientes.</p>'}</div>`; };
-  const obs = o.obs || notas.length ? `<div class="sh-obs"><b>OBSERVACIONES:</b> ${esc(o.obs)} ${notas.map(esc).join(' ')}</div>` : '';
+  const bloque = ([s, ps]) => { const f = filas(ps); return `<div class="sh-sec"><h4>${esc(SECCIONES[s].n)}${o.perfil === 'neonato' && s === 'hem' ? ' · NEONATOS (HASTA 28 DÍAS)' : ''}</h4>${f ? `<table><thead><tr><th style="width:42%">PRUEBA</th><th>RESULTADO</th><th class="u">UNIDAD</th><th>VALOR DE REFERENCIA</th></tr></thead><tbody>${f}</tbody></table>` : '<p class="sh-pend">Resultados pendientes.</p>'}${obsSec(s, ps)}</div>`; };
+  const obs = String(o.obs || '').trim() ? `<div class="sh-obs"><b>OBSERVACIONES:</b> ${esc(o.obs)}</div>` : '';
   const entries = Object.entries(secs);
   if (!entries.length) return `<div class="sheet">${cabecera(o)}${bloquePac(o)}<p class="sh-pend">No hay secciones seleccionadas.</p></div>`;
   if (separar) return entries.map((e, i) => `<div class="sheet">${cabecera(o)}${bloquePac(o)}${bloque(e)}${i === entries.length-1 ? obs : ''}${firma}${pie}</div>`).join('');
@@ -1676,6 +1678,7 @@ function bOrden() {
   document.querySelectorAll('[data-sk]').forEach(b => b.addEventListener('click', () => { const el = document.querySelector(`[data-k="${b.dataset.sk}"]`);
     el.value = b.dataset.add && el.value.trim() ? el.value.trim().replace(/[.,;]$/, '') + ', ' + b.textContent : b.textContent; set(b.dataset.sk, el.value); }));
   $('#obsR')?.addEventListener('input', e => resLibre(id) ? encolar(id, {obs: e.target.value}) : conPinRes(render, undefined, render));
+  document.querySelectorAll('#tabc textarea[data-obs]').forEach(el => el.addEventListener('input', () => resLibre(id) ? encolar(id, {['obsS.' + el.dataset.obs]: el.value.trim() ? el.value : BORRAR}) : conPinRes(render, undefined, render)));
   $('#verRep')?.addEventListener('click', () => { vaciar(id); UI.tab = 'rep'; render(); scrollTo(0,0); });
   $('#validar')?.addEventListener('click', () => { vaciar(id); const {tot, ok} = llenos(ORD());
     const fin = () => { DB.patch('ordenes', id, {estado:'listo', validado:ahoraISO()}); alValidar(ORD()); toast('Resultados validados'); UI.tab = 'rep'; render(); scrollTo(0,0); };
@@ -2241,7 +2244,7 @@ function publicar(o) {
   const p = S.pacientes[o.pacId] || o.pac || {};
   let tk = o.token; if (!tk) { tk = nuevoToken(); DB.patch('ordenes', o.id, {token: tk}); }
   const pac = {nombre: p.nombre || '', ced: ocultarCed(p.ced), sexo: p.sexo || '', tipo: p.tipo || 'humano', especie: p.especie || '', raza: p.raza || '', prop: p.prop || '', ea: p.ea || '', em: p.em || '', ed: p.ed || '', fnac: p.fnac || ''};
-  const doc = {id: tk, token: tk, publicado: ahoraISO(), o: {num: o.num, ...(o.numDia ? {numDia: o.numDia} : {}), fecha: o.fecha, perfil: o.perfil, pruebas: o.pruebas.filter(id => !PRUEBA[id]?.serv), res: o.res || {}, obs: o.obs || '', validado: o.validado || ahoraISO(), token: tk}, pac};
+  const doc = {id: tk, token: tk, publicado: ahoraISO(), o: {num: o.num, ...(o.numDia ? {numDia: o.numDia} : {}), fecha: o.fecha, perfil: o.perfil, pruebas: o.pruebas.filter(id => !PRUEBA[id]?.serv), res: o.res || {}, obs: o.obs || '', ...(o.obsS && Object.keys(o.obsS).length ? {obsS: o.obsS} : {}), validado: o.validado || ahoraISO(), token: tk}, pac};
   DB.put('publicos', doc);
   if (DB === DemoDB) S.publicos[tk] = doc;
 }
