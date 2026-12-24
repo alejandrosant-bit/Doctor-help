@@ -585,6 +585,10 @@ const PRUEBAS = [
       ['s_ccir','Consulta de cirugía general + eco abdominal',70000],['s_cgen','Consulta médica general',0],['s_preop','Evaluación preoperatoria',0],
       ['s_mapa','MAPA de presión arterial',0],['s_dom','Consulta médica a domicilio',0]].map(([id,n,p])=>({id,s:'serv',p,n,f:[],serv:true}))
 ];
+/* Citomegalovirus IgG e IgM: un solo examen y un solo precio (dic-26). Los sueltos quedan ocultos para las órdenes anteriores. */
+{ const g = PRUEBAS.find(p => p.id === 'cmvg'), m = PRUEBAS.find(p => p.id === 'cmvm');
+  g.viejo = m.viejo = true;
+  PRUEBAS.splice(Math.min(PRUEBAS.indexOf(g), PRUEBAS.indexOf(m)), 0, {id:'cmv', s:'sero', p:0, n:'Citomegalovirus IgG e IgM (prueba rápida)', alias:'cmv', junta:['cmvg','cmvm'], f:[...g.f, ...m.f].map(f => ({...f}))}); }
 /* PT, INR y PTT: un solo examen (dic-26), con los mismos campos de antes.
    'pt' y 'ptt' quedan ocultos (viejo) solo para que las órdenes anteriores se sigan viendo y cobrando igual. */
 { const pt = PRUEBAS.find(p => p.id === 'pt'), ptt = PRUEBAS.find(p => p.id === 'ptt');
@@ -599,7 +603,7 @@ const LISTA_PRECIOS = {
   depcrea:55000, prot24:25000, fe:25000, prot:22000, bili:22000, electro:90000, eleco:80000, rel2h:80000,
   fos:25000, mg:25000, ca:25000, malbp:50000, malb24:50000, malbh:50000, hba1c:90000,
   hiv:16000, vdrl:16000, sifconf:30000, trep:30000, emb:22000, bhcg_cual:22000, pcr:30000, febriles:40000,
-  dengg:65000, dengm:65000, cmvg:40000, cmvm:40000, ferr:70000, ferr_e:70000,
+  dengg:65000, dengm:65000, cmv:40000, cmvg:40000, cmvm:40000, ferr:70000, ferr_e:70000,
   hepa:17000, hbsag:17000, hbcore:17000, hepc:17000, hpyl_ag:50000, hpyl_r:50000, toxog_r:50000, toxom_r:50000,
   uro:17000, copro:17000, rih:20000, mono:30000, fr:17000, aso:17000, soh:30000, sudan:25000, hecesvar:25000,
   t3l:32000, t4l:32000, tsh:32000, atpo:40000, atg:40000, insul:32000, fsh:32000, lh:32000, dimd:80000, prl:32000,
@@ -631,7 +635,7 @@ const ORDEN_FORM = [
    ['Bilirrubina T y F',['bili']],['Amilasa y lipasa (salen juntas)',['amil','lipasa']],['Fosfatasa alcalina',['fa']],['LDH',['ldh']],['CK total y CK-MB (salen juntas)',['ck','ckmb']],
    ['Electrolitos séricos Na, K, Ca, Cl, P, Mg',['electro']],['Magnesio',['mg']],['Fósforo',['fos']],['Hb glicosilada HbA1c',['hba1c']]]},
  {g:'Coagulación y serología',i:[['PT, PTT, INR',['coag3']],['Fibrinógeno',['fib']],['H.I.V.',['hiv']],['V.D.R.L.',['vdrl']],['Confirmatorio de sífilis',['sifconf']],
-   ['V.S.G.',['vsg']],['P.C.R. cuantificada',['pcr']],['Dímero D',['dimd']],['A.S.T.O.',['aso']],['Factor reumatoideo',['fr']],['Citomegalovirus IgG/IgM',['cmvg','cmvm']],
+   ['V.S.G.',['vsg']],['P.C.R. cuantificada',['pcr']],['Dímero D',['dimd']],['A.S.T.O.',['aso']],['Factor reumatoideo',['fr']],['Citomegalovirus IgG/IgM',['cmv']],
    ['Monotest (Epstein Barr)',['mono']],['Mycoplasma pneumoniae IgG/IgM',['myco','mycom']],['Dengue IgG/IgM, NS1',['dengg','dengm','dengns1']],['Hepatitis "A"',['hepa']],['Hepatitis "B"',['hbsag']],
    ['Hepatitis "C"',['hepc']],['Hepatitis "B" anti core',['hbcore']],['Antígenos febriles',['febriles']],['Toxoplasmosis IgG/IgM cualitativo',['toxog_r','toxom_r']],
    ['Toxoplasmosis IgG/IgM cuantitativo',['toxog','toxom']],['Panel respiratorio',['resp']]]},
@@ -872,7 +876,7 @@ function preciosOrden(ids, tipo) {
 const AUTO = (() => { const m = {frotis: ['hem']}; JUNTAS.forEach(g => g.forEach(a => (m[a] ??= []).push(...g.filter(b => b !== a)))); return m; })();
 const CAMPO = new Proxy({}, {get: (c, k) => c[k] ??= PRUEBAS.flatMap(p => p.f).find(f => f.k === k)});
 /* Pruebas que ya vienen dentro de un perfil (sus campos están en el perfil): no se agregan aparte. */
-const DENTRO = {electro: ['fos', 'mg']};
+const DENTRO = {electro: ['fos', 'mg'], cmv: ['cmvg', 'cmvm']};
 function marcar(set, id, on) { if (on) { const padre = Object.keys(DENTRO).find(pp => DENTRO[pp].includes(id) && set.has(pp));
     if (padre) { toast(`${PRUEBA[id]?.n || id} ya está incluido en ${(PRUEBA[padre]?.n || padre).split(' (')[0]}`); return; }
     set.add(id); (AUTO[id] || []).forEach(x => set.add(x)); (DENTRO[id] || []).forEach(x => set.delete(x)); } else { set.delete(id); JUNTAS.filter(g => g.includes(id)).flat().forEach(x => set.delete(x)); } }
