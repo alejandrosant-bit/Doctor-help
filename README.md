@@ -146,6 +146,11 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 - La **Observación general** sigue existiendo: sale al final de la última hoja. Si una nota es de un solo reporte, va en la casilla de ese reporte.
 - Las notas automáticas de un examen (por ejemplo, la del dímero D) salen en el reporte de ese examen.
 
+## Albúmina en electrolitos (calcio corregido)
+- En **Electrolitos séricos** la albúmina solo sirve para calcular el **calcio corregido**: no se imprime, no va en el WhatsApp ni en el enlace del paciente.
+- Si la orden también trae **Proteínas totales y fraccionadas**, la albúmina se toma sola de ahí (se ve en electrolitos sin escribirla otra vez). Si no la trae, se escribe en la casilla de electrolitos.
+- Si hay las dos, manda la de química. Las órdenes viejas con la albúmina escrita a mano en electrolitos siguen calculando igual; solo deja de imprimirse.
+
 ## PIN de resultados
 - Los resultados se ven, imprimen y envían sin PIN, pero para **cargarlos, cambiarlos o borrarlos** se pide el **PIN de resultados** (4 números). Todo lo demás (órdenes, pagos, caja, estados, imprimir, enviar) funciona sin él.
 - También lo piden: observaciones del reporte, *Editar cálculo*, cambiar los valores de referencia de la orden, quitar un examen que ya tiene resultados, eliminar una orden o un paciente con resultados y restaurar un respaldo.

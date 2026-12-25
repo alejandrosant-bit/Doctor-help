@@ -571,9 +571,10 @@ const PRUEBAS = [
 ,  /* ---------- AGREGADOS DESDE LA ORDEN EN PAPEL ---------- */
   {id:'electro',s:'quim',p:0,n:'Electrolitos séricos automatizados (Na, K, Ca, Cl, P, Mg)',f:[num('es_na','Sodio','mEq/L',[135,155]),num('es_k','Potasio','mEq/L',[3.5,5.0]),
     num('es_ca','Calcio total','mg/dL',[8.0,10.5]),
-    {k:'es_cac',n:'Calcio corregido',u:'mg/dL',r:[8.5,10.5],t:'calc',c:v=>{ const a = v.es_alb ?? v.alb; return (v.es_ca!=null && a!=null) ? v.es_ca + 0.8*(4 - a) : null; }},
+    {k:'es_cac',n:'Calcio corregido',u:'mg/dL',r:[8.5,10.5],t:'calc',c:v=>{ const a = v.alb ?? v.es_alb; return (v.es_ca!=null && a!=null) ? v.es_ca + 0.8*(4 - a) : null; }},
     num('es_cl','Cloro','mEq/L',[96,106]),num('es_fos','Fósforo','mg/dL',[2.5,4.5]),num('es_mg','Magnesio','mEq/L',[1.3,2.5]),
-    num('es_alb','Albúmina','g/dL',[3.5,5.1],{opt:1})]},
+    /* Albúmina solo para el cálculo: no se imprime. Si la orden trae Proteínas totales y fraccionadas, se toma de ahí sola. */
+    num('es_alb','Albúmina','g/dL',[3.5,5.1],{opt:1, noImp:1, de:'alb'})]},
   {id:'ckp',s:'quim',p:0,n:'CK total y CK-MB',f:[num('ckp_t','CK total','U/L',[24,195]),num('ckp_mb','CK-MB','U/L',[0,25])]},
   one('tropi','quim',0,num('tropi','Troponina I','ng/mL',[0,0.4])),
   one('prot24','orina',0,num('prot24','Proteinuria de 24 horas','mg/24 h',[0,150],{rt:'Menos de 150'})),
@@ -1389,13 +1390,18 @@ function vOrden() {
    <div class="tabs"><button data-tab="res" class="${UI.tab==='res'?'on':''}">Resultados</button><button data-tab="pago" class="${UI.tab==='pago'?'on':''}"><span class="hm">Exámenes y </span>Pago ${saldo>0?`<span class="pill st-pendiente">debe ${cop(saldo)}</span>`:'<span class="pill st-listo">pagado</span>'}</button><button data-tab="rep" class="${UI.tab==='rep'?'on':''}">Reporte<span class="hm"> y envío</span></button></div>
    <div id="tabc">${UI.tab==='res' ? tabRes(o) : UI.tab==='pago' ? tabPago(o) : tabRep(o)}</div>`;
 }
+const fuenteDe = (o, k) => o.pruebas.map(id => PRUEBA[id]).find(p => p && p.f.some(x => x.k === k));
 function campo(o, f, v) {
+  const fu = f.de && fuenteDe(o, f.de);
+  if (fu) { const x = v[f.de] ?? v[f.k];
+    return `<div class="fld" data-fk="${f.k}"><div class="lb"><span>${esc(f.n)}</span><span class="tiny muted">de ${esc(fu.n)}</span></div><div class="rf">Solo para el cálculo · no se imprime aquí</div>
+      <div class="in"><div class="calcv" data-ref="${f.k}">${x==null?'—':fmtRes(f, x)}</div><span class="u">${esc(f.u||'')}</span></div>${v[f.de]==null?`<div class="prev">Escríbela en ${esc(fu.n)}</div>`:''}</div>`; }
   if (f.t === 'calc') { const fl = bandera(f, v[f.k], o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o)), man = (o.res?.[f.k] ?? '') !== '';
     return `<div class="fld ${fl}" data-fk="${f.k}"><div class="lb"><span>${esc(f.n)}</span><span class="tiny muted">${man ? 'editado a mano' : 'calculado'}</span></div><div class="rf">${esc(rt)} ${esc(f.u||'')}</div>
       ${man ? `<div class="in"><input data-k="${f.k}" inputmode="decimal" value="${esc(o.res[f.k])}"><span class="u">${esc(f.u||'')}</span></div><button type="button" class="btn sm edc" data-auto="${f.k}">↺ Volver al cálculo automático</button>`
         : `<div class="in"><div class="calcv" data-calc="${f.k}">${v[f.k]==null?'—':fmtRes(f, v[f.k])}</div><span class="u">${esc(f.u||'')}</span></div><button type="button" class="btn sm edc" data-edc="${f.k}">✎ Editar cálculo</button>`}</div>`; }
   const raw = o.res?.[f.k] ?? '', val = raw === '' ? (f.d ?? '') : raw, fl = bandera(f, f.t==='num'?numDe(f, val):val, o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o)), pv = previo(o, f.k);
-  const head = `<div class="lb"><span>${esc(f.n)}</span>${fl?`<span class="flag ${fl}">${fl==='H'?'ALTO':fl==='L'?'BAJO':'POSITIVO'}</span>`:''}</div>${rt?`<div class="rf">Ref.: ${esc(rt)} ${f.t==='num'&&f.u?esc(f.u):''}</div>`:'<div class="rf">&nbsp;</div>'}`;
+  const head = `<div class="lb"><span>${esc(f.n)}</span>${fl?`<span class="flag ${fl}">${fl==='H'?'ALTO':fl==='L'?'BAJO':'POSITIVO'}</span>`:''}</div>${f.noImp?'<div class="rf">Solo para el cálculo · no se imprime</div>':rt?`<div class="rf">Ref.: ${esc(rt)} ${f.t==='num'&&f.u?esc(f.u):''}</div>`:'<div class="rf">&nbsp;</div>'}`;
   const prev = pv ? `<div class="prev">Anterior (${fFecha(pv.f)}): ${esc(pv.v)}</div>` : '';
   let input;
   if (f.t === 'num') input = `<div class="in"><input data-k="${f.k}" inputmode="decimal" value="${esc(raw===''&&f.d!=null?f.d:raw)}" placeholder="—" enterkeyhint="next"><span class="u">${esc(f.u||'')}</span></div>`;
@@ -1458,7 +1464,7 @@ function waTexto(o, conRes) {
   let m = `Hola${p.tipo==='animal'&&p.prop?' '+p.prop:' '+(p.nombre||'').split(' ')[0]}, le escribimos de ${lab.nombre}. Los resultados de ${p.tipo==='animal'?p.nombre:'su orden'} N° ${String(o.num).padStart(4,'0')} del ${fFecha(o.fecha)} ya están listos.`;
   if (conRes) { const v = valores(o); m += '\n';
     for (const id of o.pruebas) { const pr = PRUEBA[id]; if (!pr || pr.serv) continue; m += `\n*${pr.n}*`;
-      for (const f of camposDe(pr, o)) { const x = v[f.k]; if (x == null || x === '') continue; const fl = bandera(f, x, o.perfil, edadO(o)); m += `\n• ${f.n}: ${typeof x === 'number' ? fmtRes(f, x) : x} ${f.u||''}${fl==='H'?' ↑':fl==='L'?' ↓':''}`; } } }
+      for (const f of camposDe(pr, o)) { const x = v[f.k]; if (x == null || x === '' || f.noImp) continue; const fl = bandera(f, x, o.perfil, edadO(o)); m += `\n• ${f.n}: ${typeof x === 'number' ? fmtRes(f, x) : x} ${f.u||''}${fl==='H'?' ↑':fl==='L'?' ↓':''}`; } } }
   const saldo = totalOrden(o) - pagado(o); if (saldo > 0) m += `\n\nSaldo pendiente: ${cop(saldo)}.`;
   if (o.token && S.cfg.portal !== false) m += `\n\nVea sus resultados aquí: ${urlPortal(o.token)}`;
   if (lab.ubicacion) m += `\n\n📍 ${lab.ubicacion}`;
@@ -1480,7 +1486,7 @@ function reporteHTML(o, filtro, separar) {
   const v = valores(o), lab = S.cfg.labs[tipoLab(o)], bio = S.cfg.bio, secs = {};
   for (const id of o.pruebas) { const p = PRUEBA[id]; if (p && !p.serv && (!filtro || filtro.has(p.s))) (secs[p.s] ??= []).push(p); }
   const filas = ps => ps.flatMap(p => { const out = []; let hayFila = false; const sub = (ps.length > 1 && p.f.length > 1) ? `<tr class="subr"><td colspan="4">${esc(p.n)}</td></tr>` : '';
-    for (const f of camposDe(p, o)) { const x = v[f.k]; if (x == null || x === '') continue;
+    for (const f of camposDe(p, o)) { const x = v[f.k]; if (x == null || x === '' || f.noImp) continue;
       if (f.sub && p.f.length > 3) out.push(`<tr class="subr"><td colspan="4">${esc(f.sub)}</td></tr>`);
       const fl = bandera(f, x, o.perfil, edadO(o)), {rt} = refDe(f, o.perfil, edadO(o)), shown = typeof x === 'number' ? fmtRes(f, x) : esc(x);
       hayFila = true;
@@ -1669,6 +1675,7 @@ function bOrden() {
       const fl = bandera(f, v[f.k], o.perfil, edadO(o));
       el.classList.remove('H','L','X'); if (fl) el.classList.add(fl);
       if (f.t === 'calc') { const c = el.querySelector('[data-calc]'); if (c) c.textContent = v[f.k]==null?'—':fmtRes(f, v[f.k]); }
+      else if (el.querySelector('[data-ref]')) { const x = v[f.de] ?? v[f.k]; el.querySelector('[data-ref]').textContent = x==null?'—':fmtRes(f, x); el.querySelector('.prev')?.remove(); if (v[f.de]==null) el.insertAdjacentHTML('beforeend', `<div class="prev">Escríbela en ${esc(fuenteDe(o, f.de).n)}</div>`); }
       else { const lb = el.querySelector('.lb'); lb.querySelector('.flag')?.remove(); if (fl) lb.insertAdjacentHTML('beforeend', `<span class="flag ${fl}">${fl==='H'?'ALTO':fl==='L'?'BAJO':'POSITIVO'}</span>`); } } };
   const set = (k, val) => { if (!resLibre(id)) return conPinRes(render, undefined, render); const f = {['res.'+k]: String(val).trim() === '' ? BORRAR : val}; if (ORD().estado === 'pendiente') f.estado = 'proceso'; encolar(id, f); refrescar(); };
   document.querySelectorAll('#tabc [data-edc]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.edc, o = ORD(), f = CAMPO[k], x = valores(o)[k];
