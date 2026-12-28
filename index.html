@@ -2243,10 +2243,11 @@ function vAjustes() {
     <label class="f" style="margin-top:10px">Dirección de la app para los enlaces <span class="tiny">(déjala vacía para usar la actual)</span><input id="purl" value="${esc(c.portalUrl || '')}" placeholder="https://laboratorio-cardiosalud.netlify.app/"></label>
     <label class="f" style="margin-top:10px">Avisar vencimiento de reactivos con (días de anticipación)<input id="invd" inputmode="numeric" value="${esc(c.invDias || 30)}"></label>
     <button class="btn p" id="gbio" style="margin-top:12px">Guardar</button></div>`;
-  if (UI.at === 'precios') body = `<div class="card"><p class="muted small">Precios en pesos colombianos. Se guardan al salir de cada casilla. Las órdenes ya creadas conservan su precio.</p>
+  if (UI.at === 'precios') body = `<div class="card"><p class="muted small">Precios en pesos colombianos. Cambia los que necesites y toca <b>Guardar precios</b>. Las órdenes ya creadas conservan su precio.</p>
     ${Object.entries(SECCIONES).map(([s,sec])=>`<div class="sec-t">${esc(sec.n)}</div>${PRUEBAS.filter(p=>p.s===s&&!p.viejo).map(p=>`<div class="row" style="padding:6px 4px;flex-wrap:wrap"><span class="grow">${esc(p.n)}${COMBOS.some(cb=>cb.ids.includes(p.id)) ? `<div class="tiny muted">Se cobra junto con ${esc(COMBOS.find(cb=>cb.ids.includes(p.id)).ids.filter(x=>x!==p.id).map(x=>PRUEBA[x].n).join(', '))} (precio del grupo)</div>` : ''}${INCLUYE[p.id] ? `<div class="tiny muted">Incluye: ${esc(INCLUYE[p.id].map(x=>PRUEBA[x]?.n).join(', '))}</div>` : ''}</span><input data-mny data-precio="${p.id}" inputmode="numeric" value="${precio(p.id)||''}" placeholder="sin precio" style="width:130px;text-align:right">
       ${PRECIO_ANIMAL[p.id] != null ? `<label class="tiny muted pex">Animales <input data-mny data-panimal="${p.id}" inputmode="numeric" value="${precioPara(p.id,'animal')}" style="width:120px;text-align:right"></label>` : ''}
-      ${PRECIO_SOLA[p.id] != null ? `<label class="tiny muted pex">Si es el único examen <input data-mny data-psola="${p.id}" inputmode="numeric" value="${(c.preciosSola||{})[p.id] ?? PRECIO_SOLA[p.id]}" style="width:120px;text-align:right"></label>` : ''}</div>`).join('')}`).join('')}</div>`;
+      ${PRECIO_SOLA[p.id] != null ? `<label class="tiny muted pex">Si es el único examen <input data-mny data-psola="${p.id}" inputmode="numeric" value="${(c.preciosSola||{})[p.id] ?? PRECIO_SOLA[p.id]}" style="width:120px;text-align:right"></label>` : ''}</div>`).join('')}`).join('')}
+    <div class="sticky-bar"><span class="small muted grow" style="align-self:center" id="precEst"></span><button class="btn p" id="gPrecios">Guardar precios</button></div></div>`;
   if (UI.at === 'refs') { UI.rp ??= 'adulto';
     body = `<div class="card"><p class="muted small">Escribe el rango como <b>mín - máx</b> (ej. 70 - 100) para que la app marque ALTO/BAJO, o un texto libre. Deja vacío para volver al valor de la plantilla.</p>
     <label class="f" style="max-width:320px">Perfil para hematología<select id="rp">${Object.entries(PERFILES).filter(([k])=>k!=='otro').map(([k,n])=>`<option value="${k}" ${UI.rp===k?'selected':''}>${n}</option>`).join('')}</select></label>
@@ -2328,9 +2329,19 @@ function bAjustes() {
   $('#qfirma')?.addEventListener('click', async () => { c.bio.firma = ''; await save(); render(); });
   $('#gbio')?.addEventListener('click', () => { c.bio.nombre = $('#bnom').value; c.bio.cargo = $('#bcar').value; c.horario = $('#hor').value; c.notaRecibo = $('#nrec').value;
     c.metodos = $('#mets').value.split(',').map(s=>s.trim()).filter(Boolean); c.catGastos = $('#cats').value.split(',').map(s=>s.trim()).filter(Boolean); c.portal = $('#portal').checked; c.portalUrl = $('#purl').value.trim(); c.invDias = +$('#invd').value || 30; save(); });
-  document.querySelectorAll('[data-panimal]').forEach(i => i.addEventListener('change', () => { (c.preciosAnimal ??= {})[i.dataset.panimal] = +i.value.replace(/\D/g,''); save('Precio guardado'); }));
-  document.querySelectorAll('[data-psola]').forEach(i => i.addEventListener('change', () => { (c.preciosSola ??= {})[i.dataset.psola] = +i.value.replace(/\D/g,''); save('Precio guardado'); }));
-  document.querySelectorAll('[data-precio]').forEach(i => i.addEventListener('change', () => { const v = +i.value.replace(/\D/g,''); c.precios[i.dataset.precio] = v; save('Precio guardado'); }));
+  /* Precios (dic-26): en iPhone el guardado al salir de la casilla podía no dispararse, así que también hay botón Guardar.
+     Solo se guardan las casillas que cambiaron; las demás siguen con el precio de la lista. */
+  const casillasPrecio = () => [...document.querySelectorAll('[data-precio],[data-panimal],[data-psola]')];
+  const dig = i => i.value.replace(/\D/g, ''), cambio = i => dig(i) !== String(i.defaultValue || '').replace(/\D/g, '');
+  const ponPrecio = i => { const v = +dig(i) || 0;
+    if (i.dataset.precio) c.precios[i.dataset.precio] = v; else if (i.dataset.panimal) (c.preciosAnimal ??= {})[i.dataset.panimal] = v; else (c.preciosSola ??= {})[i.dataset.psola] = v;
+    i.defaultValue = i.value; };
+  const marcaPend = () => { const n = casillasPrecio().filter(cambio).length, e = $('#precEst'); if (e) e.textContent = n ? `${n} precio${n > 1 ? 's' : ''} sin guardar` : ''; };
+  casillasPrecio().forEach(i => { i.addEventListener('input', marcaPend);
+    i.addEventListener('change', () => { if (!cambio(i)) return; ponPrecio(i); save('Precio guardado'); marcaPend(); }); });
+  $('#gPrecios')?.addEventListener('click', async () => { const ch = casillasPrecio().filter(cambio);
+    if (!ch.length) { toast('No hay precios nuevos para guardar'); return; }
+    ch.forEach(ponPrecio); await save(ch.length > 1 ? `${ch.length} precios guardados` : 'Precio guardado'); marcaPend(); });
   $('#rp')?.addEventListener('change', e => { UI.rp = e.target.value; render(); });
   const oq = $('#oq'); if (oq) oq.addEventListener('input', () => { UI.oq = oq.value; const pos = oq.selectionStart; render(); const n = $('#oq'); n.focus(); n.setSelectionRange(pos, pos); });
   const guardarOpc = async (k, cambio, msg) => { c.opciones = {...(c.opciones || {})}; const cur = {...(c.opciones[k] || {})}; cambio(cur);
@@ -2367,6 +2378,11 @@ function bAjustes() {
 
 /* Montos con punto de miles mientras se escriben (25.000) */
 const fmtMny = el => { const d = el.value.replace(/\D/g, ''); el.value = d ? Number(d).toLocaleString('es-CO') : ''; };
+/* Safari no avisa "change" al salir de una casilla cuyo texto se reformateó mientras se escribía (los puntos de miles):
+   si el valor cambió y el aviso no llegó, se envía al salir de la casilla. */
+document.addEventListener('focusin', e => { const el = e.target; if (el.matches?.('input[data-mny]')) { el._v0 = el.value; el._chg = false; } }, true);
+document.addEventListener('change', e => { if (e.target.matches?.('input[data-mny]')) e.target._chg = true; }, true);
+document.addEventListener('focusout', e => { const el = e.target; if (el.matches?.('input[data-mny]') && el._v0 != null && !el._chg && el.value !== el._v0) { el._chg = true; el.dispatchEvent(new Event('change', {bubbles: true})); } }, true);
 document.addEventListener('input', e => { if (e.target.matches?.('input[data-mny]')) fmtMny(e.target);
   else if (e.target.matches?.('input[data-bs]')) { const el = e.target; let [ent, dec] = el.value.replace(/[^\d,]/g, '').split(',');
     ent = (ent || '').replace(/^0+(?=\d)/, ''); el.value = (ent ? Number(ent).toLocaleString('es-VE') : (dec != null ? '0' : '')) + (dec != null ? ',' + dec.slice(0, 2) : ''); } }, true);

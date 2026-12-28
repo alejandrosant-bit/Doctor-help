@@ -175,3 +175,7 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 - En la orden en papel la casilla se llama **Perfil lipídico (colesterol total, HDL, LDL, VLDL y triglicéridos)**: $38.000 e incluye el colesterol total y los triglicéridos.
 - Al marcar el perfil se quitan solos “Colesterol total” y “Triglicéridos” sueltos, y no se dejan volver a marcar mientras esté el perfil (así no salen dos casillas de colesterol para cargar). Antes ya no se cobraban aparte (salían “incluido”), pero quedaban en la orden.
 - Las órdenes ya creadas no cambian.
+
+## Guardar precios
+- En **Ajustes → Precios** hay un botón **Guardar precios** abajo, y un aviso de cuántos precios faltan por guardar. Solo se guardan las casillas que se cambiaron.
+- Causa del problema: en el iPhone (Safari) las casillas de dinero no avisaban el cambio al salir porque se les ponen los puntos de miles mientras se escribe. Ahora la app lo avisa sola al salir de la casilla (también arregla el descuento de una orden ya creada).
