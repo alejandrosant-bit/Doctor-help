@@ -179,3 +179,6 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 ## Guardar precios
 - En **Ajustes → Precios** hay un botón **Guardar precios** abajo, y un aviso de cuántos precios faltan por guardar. Solo se guardan las casillas que se cambiaron.
 - Causa del problema: en el iPhone (Safari) las casillas de dinero no avisaban el cambio al salir porque se les ponen los puntos de miles mientras se escribe. Ahora la app lo avisa sola al salir de la casilla (también arregla el descuento de una orden ya creada).
+
+## Anti-TG
+- Valor de referencia: **Positivo > 125 UI/mL** (antes decía “Según el kit utilizado”). Si en Ajustes → Valores de referencia hay otro texto guardado, ese manda.

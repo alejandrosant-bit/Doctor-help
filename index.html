@@ -465,7 +465,7 @@ const PRUEBAS = [
   one('toxom','elisa',0,num('toxom','Toxoplasmosis IgM (ELISA)','índice',[0,0.9],{rt:'< 0,9 negativo · 0,9 - 1,1 dudoso · > 1,1 positivo'})),
   one('toxog','elisa',0,num('toxog','Toxoplasmosis IgG (ELISA)','índice',[0,0.9],{rt:'< 0,9 negativo · 0,9 - 1,1 dudoso · > 1,1 positivo'})),
   one('ige','elisa',0,num('ige','IgE total','UI/mL',[0,200],{rt:'Menor de 200'})),
-  one('atg','elisa',0,num('atg','Anti-TG (anticuerpos anti-tiroglobulina)','UI/mL',null,{rt:'Según el kit utilizado'})),
+  one('atg','elisa',0,num('atg','Anti-TG (anticuerpos anti-tiroglobulina)','UI/mL',null,{rt:'Positivo > 125'})),
   {id:'testo',s:'elisa',p:0,n:'Testosterona total y libre',f:[num('testot_t','Testosterona total','ng/mL',null,{rt:'Hombres: 2,8 - 8,0 · Mujeres: 0,06 - 0,82'}),num('testot_l','Testosterona libre','pg/mL',null,{rt:'Hombres: 8,7 - 25,1 · Mujeres: 0 - 3,3'})]},
   one('testot','elisa',0,num('testot','Testosterona total','ng/mL',null,{rt:'Hombres: 2,8 - 8,0 · Mujeres: 0,06 - 0,82'})),
   {id:'prlpool',s:'elisa',p:0,n:'Pool de prolactina',f:[num('pp_1','Prolactina muestra 1','ng/mL',[1.2,19.5]),num('pp_2','Prolactina muestra 2','ng/mL',[1.2,19.5]),num('pp_3','Prolactina muestra 3','ng/mL',[1.2,19.5]),
