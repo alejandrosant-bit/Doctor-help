@@ -159,8 +159,9 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 
 ## Glicemia postprandial
 - Ya existía como examen aparte (“Glicemia postprandial”, referencia 70 - 120 mg/dL), pero solo salía con **Buscar**. Ahora también está en la **orden en papel**, debajo de “Glicemia” (que es la glicemia basal).
+- **Glicemia 60 minutos** (dic-26): examen aparte, $12.000, referencia 100 - 140 mg/dL (la misma de los 60 minutos de la curva de tolerancia). También está en la orden en papel.
 - El buscador la encuentra también como “post prandial”, “postpandrial” o “pospandrial”.
-- No tiene precio en la lista: se pone en **Ajustes → Precios**. Los valores de referencia se cambian en **Ajustes → Valores de referencia**.
+- Precio de lista: $12.000 (se puede cambiar en **Ajustes → Precios**). Los valores de referencia se cambian en **Ajustes → Valores de referencia**.
 
 ## Presupuesto
 - Menú **Presupuesto** (en el teléfono: **Más → Presupuesto**, o el botón en Inicio).

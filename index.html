@@ -375,6 +375,7 @@ const PRUEBAS = [
   /* ---------- QUÍMICA ---------- */
   one('glic','quim',6000,num('glic','Glicemia basal','mg/dL',[70,100])),
   one('glicpp','quim',0,num('glicpp','Glicemia postprandial','mg/dL',[70,120])),
+  one('glic60','quim',0,num('glic60','Glicemia 60 minutos','mg/dL',[100,140])),
   {id:'ptog',s:'quim',p:0,n:'Curva de tolerancia glucosada',f:[num('ptog0','Glicemia basal','mg/dL',[70,100]),num('ptog30','Glicemia 30 minutos','mg/dL',[120,170]),num('ptog60','Glicemia 60 minutos','mg/dL',[100,140]),num('ptog120','Glicemia 120 minutos','mg/dL',[70,120])]},
   one('urea','quim',6000,num('urea','Urea','mg/dL',[15,50])),
   one('crea','quim',6000,num('crea','Creatinina','mg/dL',[0.6,1.4])),
@@ -598,10 +599,11 @@ const PRUEBAS = [
     f:[{...pt.f[0], sub:'Tiempo de protrombina (PT / INR)'}, ...pt.f.slice(1), {...ptt.f[0], sub:'Tiempo parcial de tromboplastina (PTT)'}, ...ptt.f.slice(1)]}); }
 /* Glicemia postprandial (dic-26): se encuentra también escribiendo "post prandial", "postpandrial" o "pospandrial". */
 PRUEBAS.find(p => p.id === 'glicpp').alias = 'post prandial postpandrial pospandrial pospandial despues de comer';
+PRUEBAS.find(p => p.id === 'glic60').alias = 'una hora 1 hora postprandial post prandial postpandrial';
 /* ===== LISTA DE PRECIOS EN PESOS (nov-26) ===== */
 const LISTA_PRECIOS = {
   hem:17000, frotis:45000, vsg:15000, grupo:17000, coag3:22000, pt:22000, ptt:22000, fib:27000,
-  glic:12000, urea:12000, crea:12000, col1:12000, tg1:12000, auric:12000, lip:38000,
+  glic:12000, glicpp:12000, glic60:12000, urea:12000, crea:12000, col1:12000, tg1:12000, auric:12000, lip:38000,
   transa:27000, ggt:20000, amil:60000, lipasa:60000, fa:27000, ldh:22000, ck:70000, ckmb:70000, ckp:70000,
   depcrea:55000, prot24:25000, fe:25000, prot:22000, bili:22000, electro:90000, eleco:80000, rel2h:80000,
   fos:25000, mg:25000, ca:25000, malbp:50000, malb24:50000, malbh:50000, hba1c:90000,
@@ -633,7 +635,7 @@ const PRUEBA = Object.fromEntries(PRUEBAS.map(p=>[p.id,p]));
 /* Selección rápida: igual a la ORDEN DE LABORATORIO en papel. Cada casilla puede marcar varias pruebas. */
 const ORDEN_FORM = [
  {g:'Hematología y química',i:[['Hematología completa con plaquetas',['hem']],['Frotis de sangre periférica (incluye hematología)',['frotis','hem']],['Extendido de capa blanca',['frotis','hem']],
-   ['Grupo sanguíneo y factor Rh',['grupo']],['Hierro',['fe']],['Glicemia',['glic']],['Glicemia postprandial',['glicpp']],['Urea',['urea']],['Creatinina',['crea']],['Colesterol total',['col1']],
+   ['Grupo sanguíneo y factor Rh',['grupo']],['Hierro',['fe']],['Glicemia',['glic']],['Glicemia postprandial',['glicpp']],['Glicemia 60 minutos',['glic60']],['Urea',['urea']],['Creatinina',['crea']],['Colesterol total',['col1']],
    ['VLDL, HDL, LDL colest.',['lip']],['Triglicéridos',['tg1']],['Ácido úrico',['auric']],['Proteínas totales y fraccionadas',['prot']],['Transaminasas TGO y TGP',['transa']],
    ['Bilirrubina T y F',['bili']],['Amilasa y lipasa (salen juntas)',['amil','lipasa']],['Fosfatasa alcalina',['fa']],['LDH',['ldh']],['CK total y CK-MB (salen juntas)',['ck','ckmb']],
    ['Electrolitos séricos Na, K, Ca, Cl, P, Mg',['electro']],['Magnesio',['mg']],['Fósforo',['fos']],['Hb glicosilada HbA1c',['hba1c']]]},
