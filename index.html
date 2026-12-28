@@ -109,7 +109,9 @@ h2{font-size:20px;margin:0 0 10px}h3{font-size:17px;margin:0 0 8px}
 .tabs button{text-transform:none;flex:none;border:0;background:none;padding:12px 14px;font-weight:700;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
 .tabs button.on{color:var(--pri);border-color:var(--pri)}
 .sticky-bar{position:sticky;bottom:0;background:var(--glass);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;z-index:5}
-@media(max-width:900px){.sticky-bar{bottom:64px}}
+@media(max-width:900px){.sticky-bar{bottom:calc(64px + env(safe-area-inset-bottom))}}
+/* Barra del presupuesto en el teléfono: total arriba en su línea y los tres botones debajo, del mismo ancho */
+@media(max-width:600px){.sticky-bar.pr-bar{gap:6px}.sticky-bar.pr-bar>.grow{flex:1 1 100%;display:flex;align-items:baseline;gap:6px}.sticky-bar.pr-bar .btn{flex:1 1 0;min-width:0;font-size:14px;padding:0 6px;gap:5px}.sticky-bar.pr-bar .btn svg{width:17px;height:17px;flex:none}}
 @media(max-width:600px){#saveSt{display:none}.sticky-bar .btn{flex:1;font-size:15px;padding:0 10px}}
 .pick{display:flex;align-items:center;gap:10px;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer}
 .pick input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--pri)}
@@ -1317,8 +1319,8 @@ function vPresupuesto() {
       <p class="tiny muted" style="margin:6px 0 0">Puedes cambiar un precio solo para este presupuesto. Los precios de la lista se cambian en Ajustes.</p>` : '<p class="muted">Aún no hay exámenes. Márcalos arriba.</p>'}
     <div class="grid g2" style="margin-top:12px"><label class="f">Descuento<input id="prDesc" data-mny inputmode="numeric" value="${esc(P.desc)}" placeholder="0"></label>
       <label class="f">Nota para el paciente <span class="muted small" style="font-weight:400">(opcional)</span><input id="prNota" value="${esc(P.nota)}" placeholder="Ej.: venir en ayunas de 8 horas"></label></div>
-    <div class="sticky-bar"><div class="grow" style="align-self:center"><b style="font-size:22px" class="num" id="prTot">${cop(t.total)}</b> <span class="muted small" id="prCnt">· ${t.l.length} ${t.l.length!==1?'exámenes':'examen'}</span></div>
-      <button class="btn wa" id="prWa" ${t.l.length?'':'disabled'}>${WA_ICO} WhatsApp</button><button class="btn p" id="prPdf" ${t.l.length?'':'disabled'}>Descargar PDF</button><button class="btn" id="prImp" ${t.l.length?'':'disabled'}>Imprimir</button></div></div>`;
+    <div class="sticky-bar pr-bar"><div class="grow" style="align-self:center"><b style="font-size:22px" class="num nw" id="prTot">${cop(t.total)}</b> <span class="muted small" id="prCnt">· ${t.l.length} ${t.l.length!==1?'exámenes':'examen'}</span></div>
+      <button class="btn wa" id="prWa" ${t.l.length?'':'disabled'}>${WA_ICO} WhatsApp</button><button class="btn p" id="prPdf" ${t.l.length?'':'disabled'}><span class="hm">Descargar&nbsp;</span>PDF</button><button class="btn" id="prImp" ${t.l.length?'':'disabled'}>Imprimir</button></div></div>`;
 }
 function presTexto(P = presu()) {
   const t = presTotales(P), lab = S.cfg.labs[P.tipo === 'animal' ? 'veterinario' : 'humano'] || S.cfg.labs.humano, nom = String(P.nombre || '').trim().split(' ')[0];
