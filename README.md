@@ -170,3 +170,8 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 - Se marcan los exámenes igual que en una orden (en papel o buscando) y salen con los precios de la lista y las mismas reglas (incluidas, juntas, combos, animales). Cada precio se puede cambiar solo para ese presupuesto; los exámenes sin precio dicen “Sin precio en la lista: escríbelo” y, si se envían así, salen como “Por confirmar”.
 - **WhatsApp** abre el chat con el presupuesto escrito (al número escrito o para elegir el contacto). **Descargar PDF** arma el PDF de la hoja (con el botón Compartir en el teléfono). **Imprimir** usa la hoja configurada.
 - No crea una orden ni escribe en la base: el borrador queda solo en ese equipo hasta tocar “Nuevo presupuesto”.
+
+## Perfil lipídico
+- En la orden en papel la casilla se llama **Perfil lipídico (colesterol total, HDL, LDL, VLDL y triglicéridos)**: $38.000 e incluye el colesterol total y los triglicéridos.
+- Al marcar el perfil se quitan solos “Colesterol total” y “Triglicéridos” sueltos, y no se dejan volver a marcar mientras esté el perfil (así no salen dos casillas de colesterol para cargar). Antes ya no se cobraban aparte (salían “incluido”), pero quedaban en la orden.
+- Las órdenes ya creadas no cambian.

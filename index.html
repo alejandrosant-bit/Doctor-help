@@ -638,7 +638,7 @@ const PRUEBA = Object.fromEntries(PRUEBAS.map(p=>[p.id,p]));
 const ORDEN_FORM = [
  {g:'Hematología y química',i:[['Hematología completa con plaquetas',['hem']],['Frotis de sangre periférica (incluye hematología)',['frotis','hem']],['Extendido de capa blanca',['frotis','hem']],
    ['Grupo sanguíneo y factor Rh',['grupo']],['Hierro',['fe']],['Glicemia',['glic']],['Glicemia postprandial',['glicpp']],['Glicemia 60 minutos',['glic60']],['Glicemia 120 minutos',['glic120']],['Urea',['urea']],['Creatinina',['crea']],['Colesterol total',['col1']],
-   ['VLDL, HDL, LDL colest.',['lip']],['Triglicéridos',['tg1']],['Ácido úrico',['auric']],['Proteínas totales y fraccionadas',['prot']],['Transaminasas TGO y TGP',['transa']],
+   ['Perfil lipídico (colesterol total, HDL, LDL, VLDL y triglicéridos)',['lip']],['Triglicéridos',['tg1']],['Ácido úrico',['auric']],['Proteínas totales y fraccionadas',['prot']],['Transaminasas TGO y TGP',['transa']],
    ['Bilirrubina T y F',['bili']],['Amilasa y lipasa (salen juntas)',['amil','lipasa']],['Fosfatasa alcalina',['fa']],['LDH',['ldh']],['CK total y CK-MB (salen juntas)',['ck','ckmb']],
    ['Electrolitos séricos Na, K, Ca, Cl, P, Mg',['electro']],['Magnesio',['mg']],['Fósforo',['fos']],['Hb glicosilada HbA1c',['hba1c']]]},
  {g:'Coagulación y serología',i:[['PT, PTT, INR',['coag3']],['Fibrinógeno',['fib']],['H.I.V.',['hiv']],['V.D.R.L.',['vdrl']],['Confirmatorio de sífilis',['sifconf']],
@@ -884,7 +884,7 @@ function preciosOrden(ids, tipo) {
 const AUTO = (() => { const m = {frotis: ['hem']}; JUNTAS.forEach(g => g.forEach(a => (m[a] ??= []).push(...g.filter(b => b !== a)))); return m; })();
 const CAMPO = new Proxy({}, {get: (c, k) => c[k] ??= PRUEBAS.flatMap(p => p.f).find(f => f.k === k)});
 /* Pruebas que ya vienen dentro de un perfil (sus campos están en el perfil): no se agregan aparte. */
-const DENTRO = {electro: ['fos', 'mg'], cmv: ['cmvg', 'cmvm']};
+const DENTRO = {electro: ['fos', 'mg'], cmv: ['cmvg', 'cmvm'], lip: ['col1', 'tg1']};
 function marcar(set, id, on) { if (on) { const padre = Object.keys(DENTRO).find(pp => DENTRO[pp].includes(id) && set.has(pp));
     if (padre) { toast(`${PRUEBA[id]?.n || id} ya está incluido en ${(PRUEBA[padre]?.n || padre).split(' (')[0]}`); return; }
     set.add(id); (AUTO[id] || []).forEach(x => set.add(x)); (DENTRO[id] || []).forEach(x => set.delete(x)); } else { set.delete(id); JUNTAS.filter(g => g.includes(id)).flat().forEach(x => set.delete(x)); } }
