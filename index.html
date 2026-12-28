@@ -376,6 +376,7 @@ const PRUEBAS = [
   one('glic','quim',6000,num('glic','Glicemia basal','mg/dL',[70,100])),
   one('glicpp','quim',0,num('glicpp','Glicemia postprandial','mg/dL',[70,120])),
   one('glic60','quim',0,num('glic60','Glicemia 60 minutos','mg/dL',[100,140])),
+  one('glic120','quim',0,num('glic120','Glicemia 120 minutos','mg/dL',[70,120])),
   {id:'ptog',s:'quim',p:0,n:'Curva de tolerancia glucosada',f:[num('ptog0','Glicemia basal','mg/dL',[70,100]),num('ptog30','Glicemia 30 minutos','mg/dL',[120,170]),num('ptog60','Glicemia 60 minutos','mg/dL',[100,140]),num('ptog120','Glicemia 120 minutos','mg/dL',[70,120])]},
   one('urea','quim',6000,num('urea','Urea','mg/dL',[15,50])),
   one('crea','quim',6000,num('crea','Creatinina','mg/dL',[0.6,1.4])),
@@ -600,6 +601,7 @@ const PRUEBAS = [
 /* Glicemia postprandial (dic-26): se encuentra también escribiendo "post prandial", "postpandrial" o "pospandrial". */
 PRUEBAS.find(p => p.id === 'glicpp').alias = 'post prandial postpandrial pospandrial pospandial despues de comer';
 PRUEBAS.find(p => p.id === 'glic60').alias = 'una hora 1 hora postprandial post prandial postpandrial';
+PRUEBAS.find(p => p.id === 'glic120').alias = 'dos horas 2 horas postprandial post prandial postpandrial curva';
 /* ===== LISTA DE PRECIOS EN PESOS (nov-26) ===== */
 const LISTA_PRECIOS = {
   hem:17000, frotis:45000, vsg:15000, grupo:17000, coag3:22000, pt:22000, ptt:22000, fib:27000,
@@ -635,7 +637,7 @@ const PRUEBA = Object.fromEntries(PRUEBAS.map(p=>[p.id,p]));
 /* Selección rápida: igual a la ORDEN DE LABORATORIO en papel. Cada casilla puede marcar varias pruebas. */
 const ORDEN_FORM = [
  {g:'Hematología y química',i:[['Hematología completa con plaquetas',['hem']],['Frotis de sangre periférica (incluye hematología)',['frotis','hem']],['Extendido de capa blanca',['frotis','hem']],
-   ['Grupo sanguíneo y factor Rh',['grupo']],['Hierro',['fe']],['Glicemia',['glic']],['Glicemia postprandial',['glicpp']],['Glicemia 60 minutos',['glic60']],['Urea',['urea']],['Creatinina',['crea']],['Colesterol total',['col1']],
+   ['Grupo sanguíneo y factor Rh',['grupo']],['Hierro',['fe']],['Glicemia',['glic']],['Glicemia postprandial',['glicpp']],['Glicemia 60 minutos',['glic60']],['Glicemia 120 minutos',['glic120']],['Urea',['urea']],['Creatinina',['crea']],['Colesterol total',['col1']],
    ['VLDL, HDL, LDL colest.',['lip']],['Triglicéridos',['tg1']],['Ácido úrico',['auric']],['Proteínas totales y fraccionadas',['prot']],['Transaminasas TGO y TGP',['transa']],
    ['Bilirrubina T y F',['bili']],['Amilasa y lipasa (salen juntas)',['amil','lipasa']],['Fosfatasa alcalina',['fa']],['LDH',['ldh']],['CK total y CK-MB (salen juntas)',['ck','ckmb']],
    ['Electrolitos séricos Na, K, Ca, Cl, P, Mg',['electro']],['Magnesio',['mg']],['Fósforo',['fos']],['Hb glicosilada HbA1c',['hba1c']]]},
@@ -647,7 +649,7 @@ const ORDEN_FORM = [
  {g:'Heces y orina',i:[['H. pylori en heces',['hpyl_ag']],['H. pylori en sangre',['hpyl_ab']],['Prueba de embarazo cuantitativa',['bhcg']],['Prueba de embarazo cualitativa',['emb']],
    ['Coproanálisis',['copro']],['Sangre oculta en heces',['soh']],['Leucograma fecal',['rih']],['Sudán III',['sudan']],['Azúcares reductores',['hecesvar']],['Uroanálisis',['uro']],['Depuración de creatinina',['depcrea']],['Proteinuria de 24 horas',['prot24']],
    ['Microalbuminuria',['malbp']],['Electrolitos en orina',['eleco']],['Drogas de abuso',['drogas']]]},
- {g:'Pruebas especiales',i:[['T3 libre',['t3l']],['T4 libre',['t4l']],['T.S.H. ultrasensible',['tsh']],['Anti T.P.O.',['atpo']],['Anti-TG (anti-tiroglobulina)',['atg']],['Insulina',['insul']],['Cortisol',['cort8']],
+ {g:'Pruebas especiales',i:[['T3 libre',['t3l']],['T4 libre',['t4l']],['T.S.H. ultrasensible',['tsh']],['Anti T.P.O.',['atpo']],['Anti-TG (anti-tiroglobulina)',['atg']],['Insulina (basal, 60 y 120 min)',['insul']],['Cortisol',['cort8']],
    ['Ferritina',['ferr_e']],['Troponina I',['tropi']],['Dímero D',['dimd']],['Chagas recombinante',['chagas']],['IgE total',['ige']],['Testosterona total y libre',['testo']],['Testosterona total (sola)',['testot']]]},
  {g:'Perfil hormonal femenino',i:[['F.S.H.',['fsh']],['L.H.',['lh']],['Prolactina',['prl']],['Pool de prolactina',['prlpool']],['Estradiol',['e2']],['Beta HCG cuantificada',['bhcg']]]},
  {g:'Marcadores tumorales',i:[['CEA',['cea']],['Alfafetoproteína',['afp']],['CA 19-9 páncreas',['ca199']],['CA 125 ovario',['ca125']],['CA 15-3 mama',['ca153']],['P.S.A. total y libre',['psa']]]},
