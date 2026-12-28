@@ -156,3 +156,14 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 - También lo piden: observaciones del reporte, *Editar cálculo*, cambiar los valores de referencia de la orden, quitar un examen que ya tiene resultados, eliminar una orden o un paciente con resultados y restaurar un respaldo.
 - El permiso vale solo para la orden abierta: se quita al salir de ella, al bloquear la app o tras 5 minutos sin tocar nada. Tras 5 intentos fallidos hay que esperar 1 minuto.
 - Se cambia en **Ajustes → PIN de acceso → PIN de resultados** (pide el actual). Es el mismo en todos los equipos y funciona sin internet.
+
+## Glicemia postprandial
+- Ya existía como examen aparte (“Glicemia postprandial”, referencia 70 - 120 mg/dL), pero solo salía con **Buscar**. Ahora también está en la **orden en papel**, debajo de “Glicemia” (que es la glicemia basal).
+- El buscador la encuentra también como “post prandial”, “postpandrial” o “pospandrial”.
+- No tiene precio en la lista: se pone en **Ajustes → Precios**. Los valores de referencia se cambian en **Ajustes → Valores de referencia**.
+
+## Presupuesto
+- Menú **Presupuesto** (en el teléfono: **Más → Presupuesto**, o el botón en Inicio).
+- Se marcan los exámenes igual que en una orden (en papel o buscando) y salen con los precios de la lista y las mismas reglas (incluidas, juntas, combos, animales). Cada precio se puede cambiar solo para ese presupuesto; los exámenes sin precio dicen “Sin precio en la lista: escríbelo” y, si se envían así, salen como “Por confirmar”.
+- **WhatsApp** abre el chat con el presupuesto escrito (al número escrito o para elegir el contacto). **Descargar PDF** arma el PDF de la hoja (con el botón Compartir en el teléfono). **Imprimir** usa la hoja configurada.
+- No crea una orden ni escribe en la base: el borrador queda solo en ese equipo hasta tocar “Nuevo presupuesto”.

@@ -596,6 +596,8 @@ const PRUEBAS = [
   pt.viejo = ptt.viejo = true;
   PRUEBAS.splice(PRUEBAS.indexOf(pt), 0, {id:'coag3', s:'coag', p:0, n:'Tiempos de coagulación (PT, INR y PTT)', alias:'protrombina tromboplastina pt inr ptt', junta:['pt','ptt'],
     f:[{...pt.f[0], sub:'Tiempo de protrombina (PT / INR)'}, ...pt.f.slice(1), {...ptt.f[0], sub:'Tiempo parcial de tromboplastina (PTT)'}, ...ptt.f.slice(1)]}); }
+/* Glicemia postprandial (dic-26): se encuentra también escribiendo "post prandial", "postpandrial" o "pospandrial". */
+PRUEBAS.find(p => p.id === 'glicpp').alias = 'post prandial postpandrial pospandrial pospandial despues de comer';
 /* ===== LISTA DE PRECIOS EN PESOS (nov-26) ===== */
 const LISTA_PRECIOS = {
   hem:17000, frotis:45000, vsg:15000, grupo:17000, coag3:22000, pt:22000, ptt:22000, fib:27000,
@@ -631,7 +633,7 @@ const PRUEBA = Object.fromEntries(PRUEBAS.map(p=>[p.id,p]));
 /* Selección rápida: igual a la ORDEN DE LABORATORIO en papel. Cada casilla puede marcar varias pruebas. */
 const ORDEN_FORM = [
  {g:'Hematología y química',i:[['Hematología completa con plaquetas',['hem']],['Frotis de sangre periférica (incluye hematología)',['frotis','hem']],['Extendido de capa blanca',['frotis','hem']],
-   ['Grupo sanguíneo y factor Rh',['grupo']],['Hierro',['fe']],['Glicemia',['glic']],['Urea',['urea']],['Creatinina',['crea']],['Colesterol total',['col1']],
+   ['Grupo sanguíneo y factor Rh',['grupo']],['Hierro',['fe']],['Glicemia',['glic']],['Glicemia postprandial',['glicpp']],['Urea',['urea']],['Creatinina',['crea']],['Colesterol total',['col1']],
    ['VLDL, HDL, LDL colest.',['lip']],['Triglicéridos',['tg1']],['Ácido úrico',['auric']],['Proteínas totales y fraccionadas',['prot']],['Transaminasas TGO y TGP',['transa']],
    ['Bilirrubina T y F',['bili']],['Amilasa y lipasa (salen juntas)',['amil','lipasa']],['Fosfatasa alcalina',['fa']],['LDH',['ldh']],['CK total y CK-MB (salen juntas)',['ck','ckmb']],
    ['Electrolitos séricos Na, K, Ca, Cl, P, Mg',['electro']],['Magnesio',['mg']],['Fósforo',['fos']],['Hb glicosilada HbA1c',['hba1c']]]},
@@ -706,6 +708,7 @@ const ICON = {
   deudores:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4 4-6 8-6"/><path d="M18 14v7M15 18h6"/>',
   inventario:'<path d="M9 3h6M10 3v5L5 18a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3L14 8V3"/><path d="M7.5 14h9"/>',
   resultados:'<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M9.5 14l2 2 4-4"/>',
+  presupuesto:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7.5h7"/><path d="M8.5 12h1M12 12h1M15 12h.5M8.5 16h1M12 16h1M15 16h.5"/>',
   mas:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   ajustes:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
@@ -881,7 +884,7 @@ const DENTRO = {electro: ['fos', 'mg'], cmv: ['cmvg', 'cmvm']};
 function marcar(set, id, on) { if (on) { const padre = Object.keys(DENTRO).find(pp => DENTRO[pp].includes(id) && set.has(pp));
     if (padre) { toast(`${PRUEBA[id]?.n || id} ya está incluido en ${(PRUEBA[padre]?.n || padre).split(' (')[0]}`); return; }
     set.add(id); (AUTO[id] || []).forEach(x => set.add(x)); (DENTRO[id] || []).forEach(x => set.delete(x)); } else { set.delete(id); JUNTAS.filter(g => g.includes(id)).flat().forEach(x => set.delete(x)); } }
-const tipoPacUI = () => S.pacientes[UI.pac]?.tipo || 'humano';
+const tipoPacUI = () => ROUTE === 'presupuesto' ? presu().tipo : (S.pacientes[UI.pac]?.tipo || 'humano');
 /* Campos visibles según el paciente (p. ej. hemotrópicos solo en animales) */
 const esPerfilAnimal = perfil => !['adulto', 'neonato'].includes(perfil);
 const camposDe = (p, o) => p.f.filter(f => !f.soloAnimal || esPerfilAnimal(o.perfil));
@@ -962,7 +965,7 @@ function seed() {
 }
 
 /* ================== ENRUTADOR Y ESQUELETO ================== */
-const NAV = [['inicio','Inicio'],['nueva','Nueva orden'],['ordenes','Órdenes'],['resultados','Resultados'],['pacientes','Pacientes'],['caja','Caja'],['deudores','Deudores'],['inventario','Inventario'],['ajustes','Ajustes']];
+const NAV = [['inicio','Inicio'],['nueva','Nueva orden'],['presupuesto','Presupuesto'],['ordenes','Órdenes'],['resultados','Resultados'],['pacientes','Pacientes'],['caja','Caja'],['deudores','Deudores'],['inventario','Inventario'],['ajustes','Ajustes']];
 const NAV_TEL = ['inicio','nueva','ordenes','caja'];
 let ROUTE = 'inicio', PARAM = null, UI = {};
 function parseHash() { const h = (location.hash||'#inicio').slice(1); const m = h.match(/^(orden|paciente|res|r)-(.+)$/); if (m) { ROUTE = m[1]; PARAM = m[2]; } else { ROUTE = h || 'inicio'; PARAM = null; } }
@@ -982,8 +985,8 @@ function render() {
       <button class="btn p" id="logout2">Usar otra cuenta</button>${NUVEX}</div>`; $('#logout2').onclick = () => FireDB.logout(); return; }
   if (S.rol !== 'admin' && ROUTE === 'ajustes') { ROUTE = 'inicio'; }
   if (esMedico() && !['resultados', 'res'].includes(ROUTE)) { ROUTE = 'resultados'; }
-  const navOn = k => (k === ROUTE || (k === 'ordenes' && ROUTE === 'orden') || (k === 'pacientes' && ROUTE === 'paciente') || (k === 'resultados' && ROUTE === 'res') || (k === 'mas' && ['pacientes','paciente','inventario','ajustes','deudores','resultados','res'].includes(ROUTE))) ? 'on' : '';
-  const view = ({inicio:vInicio, nueva:vNueva, ordenes:vOrdenes, orden:vOrden, resultados:vResultados, res:vRes, pacientes:vPacientes, paciente:vPaciente, caja:vCaja, deudores:vDeudores, inventario:vInventario, ajustes:vAjustes}[ROUTE] || vInicio)();
+  const navOn = k => (k === ROUTE || (k === 'ordenes' && ROUTE === 'orden') || (k === 'pacientes' && ROUTE === 'paciente') || (k === 'resultados' && ROUTE === 'res') || (k === 'mas' && ['pacientes','paciente','inventario','ajustes','deudores','resultados','res','presupuesto'].includes(ROUTE))) ? 'on' : '';
+  const view = ({inicio:vInicio, nueva:vNueva, presupuesto:vPresupuesto, ordenes:vOrdenes, orden:vOrden, resultados:vResultados, res:vRes, pacientes:vPacientes, paciente:vPaciente, caja:vCaja, deudores:vDeudores, inventario:vInventario, ajustes:vAjustes}[ROUTE] || vInicio)();
   root.innerHTML = `<div class="app">
     <aside class="side"><div class="brand"><img src="${esc(S.cfg.labs.humano.logo)}" alt=""><div><b>Cardiosalud</b><small>Laboratorio clínico</small></div></div>
       <nav class="nav">${NAV.filter(([k]) => esMedico() ? k === 'resultados' : (esAdmin() || k !== 'ajustes')).map(([k,n])=>`<a href="#${k}" class="${navOn(k)}">${svg(k)}${n}</a>`).join('')}</nav>
@@ -992,7 +995,7 @@ function render() {
     <nav class="bnav">${esMedico() ? `<a href="#resultados" class="on">${svg('resultados')}<span>Resultados</span></a><a href="#" id="navLock"><span style="font-size:18px;line-height:24px">🔒</span><span>Bloquear</span></a>` : `${NAV.filter(([k]) => NAV_TEL.includes(k)).map(([k,n])=>`<a href="#${k}" class="${navOn(k)}">${svg(k)}<span>${n.replace('Nueva orden','Nueva')}</span></a>`).join('')}<a href="#" id="navMas" class="${navOn('mas')}">${svg('mas')}<span>Más${invAlertas().total ? ' <i class="dot"></i>' : ''}</span></a>`}</nav></div>`;
   $('#bloquear')?.addEventListener('click', bloquear);
   netStatus(); requestAnimationFrame(ajustarHojas);
-  ({inicio:bInicio, nueva:bNueva, ordenes:bOrdenes, orden:bOrden, resultados:bResultados, res:bRes, pacientes:bPacientes, paciente:bPaciente, caja:bCaja, deudores:bDeudores, inventario:bInventario, ajustes:bAjustes}[ROUTE] || bInicio)();
+  ({inicio:bInicio, nueva:bNueva, presupuesto:bPresupuesto, ordenes:bOrdenes, orden:bOrden, resultados:bResultados, res:bRes, pacientes:bPacientes, paciente:bPaciente, caja:bCaja, deudores:bDeudores, inventario:bInventario, ajustes:bAjustes}[ROUTE] || bInicio)();
   $('#navMas')?.addEventListener('click', e => { e.preventDefault(); menuMas(); });
   $('#navLock')?.addEventListener('click', e => { e.preventDefault(); bloquear(); });
 }
@@ -1152,7 +1155,7 @@ function vInicio() {
   const listas = all.filter(o => o.estado === 'listo').sort((a,b)=>b.fecha.localeCompare(a.fecha));
   const d = new Date().toLocaleDateString('es-CO', {weekday:'long', day:'numeric', month:'long'});
   const hr = new Date().getHours(), sal = hr < 12 ? 'Buenos días' : hr < 19 ? 'Buenas tardes' : 'Buenas noches';
-  return `<div class="top"><h1>${sal}${S.cfg.bio.nombre?', '+esc(S.cfg.bio.nombre.split(' ')[0]):''}</h1><a class="btn p" href="#nueva">${svg('nueva')} Nueva orden</a></div>
+  return `<div class="top"><h1>${sal}${S.cfg.bio.nombre?', '+esc(S.cfg.bio.nombre.split(' ')[0]):''}</h1><a class="btn" href="#presupuesto">${svg('presupuesto')} Presupuesto</a><a class="btn p" href="#nueva">${svg('nueva')} Nueva orden</a></div>
   <p class="muted fecha-hoy">${d.charAt(0).toUpperCase()+d.slice(1)}</p>
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card kpi"><b>${hoy.length}</b><span>Órdenes de hoy</span></div>
@@ -1269,6 +1272,135 @@ function bNueva() {
       desc:+String(UI.desc||'').replace(/\D/g,'')||0, medico:UI.medico||'', obs:UI.obs||'', pagos:[]};
     const ab = leerMontoMetodo('ab'); if (typeof ab === 'string') return toast(ab); if (ab) o.pagos.push({...ab, fecha:ahoraISO()});
     await DB.put('ordenes', o); toast(nd ? `Paciente N° ${nd} del día · orden creada` : `Orden N° ${String(o.num).padStart(4,'0')} creada`); UI.carry = null; go('orden-'+o.id); });
+}
+
+
+/* ================== PRESUPUESTO (dic-26) ==================
+   Arma el costo de unos exámenes para dárselo a un paciente: por WhatsApp (texto), en PDF o impreso.
+   No crea orden ni escribe en la base: el borrador queda solo en este equipo (localStorage). */
+const PRES_KEY = 'lab_presupuesto';
+let PRES = null;
+const PRES_VACIO = () => ({nombre: '', tel: '', tipo: 'humano', ids: [], precios: {}, desc: '', nota: '', modo: 'papel', q: ''});
+function presu() { if (!PRES) { let x = null; try { x = JSON.parse(localStorage.getItem(PRES_KEY) || 'null'); } catch(e) {}
+    PRES = Object.assign(PRES_VACIO(), x && typeof x === 'object' ? x : {}); PRES.ids = (PRES.ids || []).filter(id => PRUEBA[id]); PRES.precios = PRES.precios || {}; }
+  return PRES; }
+const guardarPres = () => { try { localStorage.setItem(PRES_KEY, JSON.stringify(PRES)); } catch(e) {} };
+const soloDig = v => +String(v ?? '').replace(/\D/g, '') || 0;
+/* Precio de cada examen con las mismas reglas de la orden (incluidas, juntas, combos, sola, animales); el precio escrito a mano en el presupuesto manda. */
+function presTotales(P = presu()) {
+  const po = preciosOrden(P.ids, P.tipo);
+  const l = P.ids.map(id => { const man = P.precios[id] != null && String(P.precios[id]).trim() !== '', auto = po.precios[id] || 0;
+    return {id, n: PRUEBA[id].n, auto, man, v: man ? soloDig(P.precios[id]) : auto, nota: po.notas[id] || ''}; });
+  const sub = l.reduce((s, x) => s + x.v, 0), desc = soloDig(P.desc);
+  return {l, sub, desc, total: Math.max(0, sub - desc), sinPrecio: l.filter(x => !x.v && !x.nota)}; }
+const presMonto = x => x.v ? cop(x.v) : x.nota ? 'Incluido' : 'Por confirmar';
+function vPresupuesto() {
+  const P = presu(); UI.sel = new Set(P.ids); UI.q = P.q; UI.modo = P.modo;
+  const t = presTotales(P), an = P.tipo === 'animal';
+  return `<div class="top"><h1 style="flex:1">Presupuesto</h1>${P.ids.length || P.nombre || P.tel ? '<button class="btn sm" id="prNuevo">Nuevo presupuesto</button>' : ''}</div>
+  <p class="muted small" style="margin:-8px 0 14px">Arma el costo de los exámenes y envíalo por WhatsApp o en PDF. No crea una orden ni se guarda en la base.</p>
+  <div class="card" style="margin-bottom:14px"><h2>1. Para quién <span class="muted small" style="font-weight:400">(opcional)</span></h2>
+    <div class="seg" id="prTipo" style="margin-bottom:10px"><button type="button" data-t="humano" class="${!an?'on':''}">Persona</button><button type="button" data-t="animal" class="${an?'on':''}">Animal</button></div>
+    <div class="grid g2"><label class="f">${an ? 'Nombre del animal o del propietario' : 'Nombre'}<input id="prNom" value="${esc(P.nombre)}" autocomplete="off"></label>
+      <label class="f">Teléfono / WhatsApp<input id="prTel" value="${esc(P.tel)}" inputmode="tel" placeholder="0414… o 310…" autocomplete="off"></label></div></div>
+  <div class="card" style="margin-bottom:14px"><div class="nhead" style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><h2 style="margin:0;flex:1">2. Exámenes</h2>
+    <div class="seg"><button data-m="papel" class="${UI.modo==='papel'?'on':''}"><span class="hm">Como la orden en papel</span><span class="ph">Orden en papel</span></button><button data-m="buscar" class="${UI.modo==='buscar'?'on':''}">Buscar</button></div></div>
+    <div id="pickArea">${UI.modo==='papel' ? pickPapel() : pickBuscar()}</div></div>
+  <div class="card" style="margin-bottom:14px"><h2>3. Presupuesto</h2>
+    ${t.l.length ? `<table class="t"><tbody>${t.l.map(x => `<tr><td>${esc(x.n)}${x.nota ? `<div class="tiny muted">${esc(x.nota)}</div>` : ''}${!x.v && !x.nota ? '<div class="tiny" style="color:var(--warn)">Sin precio en la lista: escríbelo</div>' : ''}</td>
+      <td class="r" style="width:150px"><input data-mny data-pp="${x.id}" inputmode="numeric" value="${x.man ? esc(String(P.precios[x.id])) : x.auto ? x.auto : ''}" placeholder="${x.nota ? 'incluido' : 'precio'}" style="text-align:right" aria-label="Precio de ${esc(x.n)}"></td>
+      <td class="r" style="width:40px"><button class="btn sm" data-rm="${x.id}" aria-label="Quitar">✕</button></td></tr>`).join('')}</tbody></table>
+      <p class="tiny muted" style="margin:6px 0 0">Puedes cambiar un precio solo para este presupuesto. Los precios de la lista se cambian en Ajustes.</p>` : '<p class="muted">Aún no hay exámenes. Márcalos arriba.</p>'}
+    <div class="grid g2" style="margin-top:12px"><label class="f">Descuento<input id="prDesc" data-mny inputmode="numeric" value="${esc(P.desc)}" placeholder="0"></label>
+      <label class="f">Nota para el paciente <span class="muted small" style="font-weight:400">(opcional)</span><input id="prNota" value="${esc(P.nota)}" placeholder="Ej.: venir en ayunas de 8 horas"></label></div>
+    <div class="sticky-bar"><div class="grow" style="align-self:center"><b style="font-size:22px" class="num" id="prTot">${cop(t.total)}</b> <span class="muted small" id="prCnt">· ${t.l.length} ${t.l.length!==1?'exámenes':'examen'}</span></div>
+      <button class="btn wa" id="prWa" ${t.l.length?'':'disabled'}>${WA_ICO} WhatsApp</button><button class="btn p" id="prPdf" ${t.l.length?'':'disabled'}>Descargar PDF</button><button class="btn" id="prImp" ${t.l.length?'':'disabled'}>Imprimir</button></div></div>`;
+}
+function presTexto(P = presu()) {
+  const t = presTotales(P), lab = S.cfg.labs[P.tipo === 'animal' ? 'veterinario' : 'humano'] || S.cfg.labs.humano, nom = String(P.nombre || '').trim().split(' ')[0];
+  let m = `Hola${nom ? ' ' + nom : ''}, le escribimos de ${lab.nombre}. Este es el presupuesto de los exámenes:\n`;
+  t.l.forEach(x => { m += `\n• ${x.n}: ${presMonto(x)}`; });
+  if (t.desc) m += `\n\nSubtotal: ${cop(t.sub)}\nDescuento: - ${cop(t.desc)}`;
+  m += `\n\n*Total: ${cop(t.total)}*`;
+  if (t.sinPrecio.length) m += `\n(${t.sinPrecio.length === 1 ? 'Un examen tiene' : t.sinPrecio.length + ' exámenes tienen'} el precio por confirmar.)`;
+  if (String(P.nota || '').trim()) m += `\n\n${String(P.nota).trim()}`;
+  if (lab.ubicacion) m += `\n\n📍 ${lab.ubicacion}`;
+  if (S.cfg.horario) m += `\nHorario: ${S.cfg.horario}`;
+  return m;
+}
+function presupuestoHTML(P = presu()) {
+  const t = presTotales(P), o = {pac: {tipo: P.tipo}}, lab = S.cfg.labs[tipoLab(o)];
+  return `<div class="sheet">${cabecera(o)}<div class="sh-pac"><div><b>${P.tipo === 'animal' ? 'PACIENTE / PROPIETARIO' : 'NOMBRE'}:</b> ${esc(P.nombre || '')}</div><div><b>FECHA:</b> ${fFecha(hoyISO())}</div>
+    <div><b>TELÉFONO:</b> ${esc(P.tel || '')}</div><div></div></div>
+   <div class="sh-sec"><h4>PRESUPUESTO DE EXÁMENES · PESOS COLOMBIANOS</h4>
+   <table><thead><tr><th>EXAMEN</th><th style="text-align:right">PRECIO</th></tr></thead><tbody>
+   ${t.l.map(x => `<tr><td>${esc(x.n)}${x.nota && !x.v ? ` <span style="color:#777">(${esc(x.nota)})</span>` : ''}</td><td style="text-align:right">${presMonto(x)}</td></tr>`).join('')}
+   ${t.desc ? `<tr><td>Subtotal</td><td style="text-align:right">${cop(t.sub)}</td></tr><tr><td>Descuento</td><td style="text-align:right">- ${cop(t.desc)}</td></tr>` : ''}
+   <tr><td><b>TOTAL</b></td><td style="text-align:right"><b>${cop(t.total)}</b></td></tr></tbody></table></div>
+   ${String(P.nota || '').trim() ? `<div class="sh-obs"><b>NOTA:</b> ${esc(String(P.nota).trim())}</div>` : ''}
+   ${t.sinPrecio.length ? `<div class="sh-obs">Los exámenes marcados “Por confirmar” no tienen precio todavía; el laboratorio lo confirma.</div>` : ''}
+   <div class="sh-foot"><span>${esc(lab.nombre)} · ${esc(S.cfg.horario || '')}</span><span>${esc(lab.tel || '')}</span></div></div>`;
+}
+/* PDF sencillo sin librerías: cada hoja va como imagen JPEG, ancho carta (8,5 pulgadas). */
+async function pdfDeImagenes(blobs) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const add = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const ini = n => { offs[n] = len; add(`${n} 0 obj\n`); };
+  const N = blobs.length, W = 612, kids = blobs.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+  add('%PDF-1.4\n%\xC7\xEC\x8F\xA2\n');
+  ini(1); add('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  ini(2); add(`<< /Type /Pages /Kids [${kids}] /Count ${N} >>\nendobj\n`);
+  for (let i = 0; i < N; i++) { const b = blobs[i], img = new Uint8Array(await b.arrayBuffer()), w = b.w || 1632, h = b.h || 2112, H = Math.round(W * h / w * 100) / 100, pg = 3 + i * 3;
+    ini(pg); add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${pg + 2} 0 R >> >> /Contents ${pg + 1} 0 R >>\nendobj\n`);
+    const cs = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    ini(pg + 1); add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream\nendobj\n`);
+    ini(pg + 2); add(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`); add(img); add('\nendstream\nendobj\n'); }
+  const total = 3 + N * 3, xref = len;
+  add(`xref\n0 ${total}\n0000000000 65535 f \n` + offs.slice(1, total).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+  add(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type: 'application/pdf'});
+}
+async function presPdf() {
+  const P = presu();
+  modal(`<div class="empty"><div class="spin"></div><p>Preparando el PDF del presupuesto…</p></div>`);
+  let file;
+  try { const pdf = await pdfDeImagenes(await hojasAImagenes(presupuestoHTML(P)));
+    file = new File([pdf], `${nombreArchivo(`Presupuesto ${P.nombre || ''} ${hoyISO()}`) || 'Presupuesto'}.pdf`, {type: 'application/pdf'}); }
+  catch(e) { modal(`<h2>No se pudo crear el PDF</h2><p class="muted">${esc(e.message || String(e))}</p><p class="small muted">Puedes usar “Imprimir” y elegir “Guardar como PDF”.</p><div style="display:flex;justify-content:flex-end"><button class="btn" data-close>Cerrar</button></div>`); return; }
+  const url = URL.createObjectURL(file);
+  let puedeCompartir = false; try { puedeCompartir = !!(navigator.canShare && navigator.canShare({files: [file]})); } catch(e) {}
+  modal(`<div class="share-h"><h2 style="margin:0;flex:1">Presupuesto en PDF</h2><button class="btn sm" data-close aria-label="Cerrar">✕</button></div>
+    <div class="share-acts">${puedeCompartir ? `<button class="btn wa big" id="prShr">${WA_ICO} Compartir el PDF</button>` : ''}
+      <a class="btn ${puedeCompartir ? '' : 'p big'}" href="${url}" download="${esc(file.name)}" id="prDl">Descargar PDF</a></div>
+    <p class="small muted">${puedeCompartir ? 'Toca “Compartir el PDF”, elige WhatsApp y luego el contacto. También puedes descargarlo.' : 'Descarga el PDF y adjúntalo en WhatsApp, o envíalo como texto con el botón WhatsApp.'}</p>`);
+  $('#prShr')?.addEventListener('click', async () => { try { await navigator.share({files: [file], title: 'Presupuesto'}); cerrarModal(); toast('Presupuesto compartido'); }
+    catch(e) { if (e.name !== 'AbortError') toast('Este equipo no permitió compartir. Usa “Descargar PDF”.'); } });
+}
+function bPresupuesto() {
+  const P = presu();
+  const rer = () => { guardarPres(); const y = scrollY; render(); scrollTo(0, y); };
+  const vivo = () => { guardarPres(); const t = presTotales(P); const tt = $('#prTot'); if (tt) tt.textContent = cop(t.total); };
+  const bindPick = () => document.querySelectorAll('#pickArea input[type=checkbox]').forEach(c => c.addEventListener('change', () => {
+    c.dataset.ids.split(',').forEach(id => marcar(UI.sel, id, c.checked)); P.ids = [...UI.sel].filter(id => PRUEBA[id]);
+    Object.keys(P.precios).forEach(id => { if (!P.ids.includes(id)) delete P.precios[id]; }); rer(); }));
+  bindPick();
+  const bindQ = () => $('#qex')?.addEventListener('input', e => { P.q = UI.q = e.target.value; guardarPres(); $('#pickArea').innerHTML = pickBuscar(); const i = $('#qex'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); bindPick(); bindQ(); });
+  bindQ();
+  document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { P.modo = b.dataset.m; rer(); }));
+  document.querySelectorAll('#prTipo button').forEach(b => b.addEventListener('click', () => { if (P.tipo === b.dataset.t) return; P.tipo = b.dataset.t; P.precios = {}; rer(); }));
+  document.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { P.ids = P.ids.filter(id => id !== b.dataset.rm); delete P.precios[b.dataset.rm]; rer(); }));
+  document.querySelectorAll('[data-pp]').forEach(i => i.addEventListener('input', () => { P.precios[i.dataset.pp] = i.value.replace(/\D/g, ''); if (P.precios[i.dataset.pp] === '') delete P.precios[i.dataset.pp]; vivo(); }));
+  $('#prNom')?.addEventListener('input', e => { P.nombre = e.target.value; guardarPres(); });
+  $('#prTel')?.addEventListener('input', e => { P.tel = e.target.value; guardarPres(); });
+  $('#prDesc')?.addEventListener('input', e => { P.desc = e.target.value.replace(/\D/g, ''); vivo(); });
+  document.querySelectorAll('[data-pp]').forEach(i => i.addEventListener('change', rer));
+  $('#prNota')?.addEventListener('input', e => { P.nota = e.target.value; guardarPres(); });
+  $('#prNuevo')?.addEventListener('click', () => confirmar('¿Empezar un presupuesto nuevo? Se borra el que está en pantalla.', () => { PRES = PRES_VACIO(); rer(); }, 'Empezar de nuevo'));
+  const conAviso = fn => () => { const t = presTotales(P); if (!t.l.length) return;
+    if (t.sinPrecio.length) return confirmar(`${t.sinPrecio.length === 1 ? 'Un examen no tiene' : t.sinPrecio.length + ' exámenes no tienen'} precio y saldrá “Por confirmar”. ¿Continuar?`, fn, 'Continuar'); fn(); };
+  $('#prWa')?.addEventListener('click', conAviso(() => { window.open(`https://wa.me/${waNum(P.tel)}?text=${encodeURIComponent(presTexto(P))}`, '_blank', 'noopener'); }));
+  $('#prPdf')?.addEventListener('click', conAviso(presPdf));
+  $('#prImp')?.addEventListener('click', conAviso(() => imprimir(presupuestoHTML(P))));
 }
 
 /* ================== LISTA DE ÓRDENES ================== */
@@ -1534,7 +1666,7 @@ async function hojasAImagenes(html) {
   try { const out = [];
     for (const sh of box.querySelectorAll('.sheet')) { sh.style.boxShadow = 'none'; sh.style.margin = '0'; sh.style.width = '816px'; sh.style.maxWidth = 'none';
       const cv = await window.html2canvas(sh, {scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: 900});
-      const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); out.push(blob); }
+      const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); blob.w = cv.width; blob.h = cv.height; out.push(blob); }
     return out;
   } finally { box.remove(); }
 }
@@ -2387,7 +2519,7 @@ function consumirInventario(o) {
 function menuMas() {
   const a = invAlertas();
   modal(`<div class="share-h"><h2 style="margin:0;flex:1">Más</h2><button class="btn sm" data-close>✕</button></div>
-    <div class="mas">${[['resultados','Resultados',''],['deudores','Deudores', (() => { const d = deudores(); return d.total ? `<span class="pill st-vencido">${cop(d.total)}</span>` : ''; })()],['pacientes','Pacientes',''],['inventario','Inventario', a.total ? `<span class="pill st-pendiente">${a.total} alerta${a.total>1?'s':''}</span>` : ''],...(esAdmin() ? [['ajustes','Ajustes','']] : [])].map(([k,n,x]) => `<a href="#${k}" class="mas-i">${svg(k)}<span>${n}</span>${x}</a>`).join('')}</div>
+    <div class="mas">${[['presupuesto','Presupuesto',''],['resultados','Resultados',''],['deudores','Deudores', (() => { const d = deudores(); return d.total ? `<span class="pill st-vencido">${cop(d.total)}</span>` : ''; })()],['pacientes','Pacientes',''],['inventario','Inventario', a.total ? `<span class="pill st-pendiente">${a.total} alerta${a.total>1?'s':''}</span>` : ''],...(esAdmin() ? [['ajustes','Ajustes','']] : [])].map(([k,n,x]) => `<a href="#${k}" class="mas-i">${svg(k)}<span>${n}</span>${x}</a>`).join('')}</div>
     <div class="mas-u"><span class="small muted">Acceso con PIN</span><button class="btn sm" id="lockM">🔒 Bloquear</button></div>${NUVEX}`);
   $('#lockM')?.addEventListener('click', () => { cerrarModal(); bloquear(); });
 }
