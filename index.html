@@ -600,6 +600,12 @@ const PRUEBAS = [
   pt.viejo = ptt.viejo = true;
   PRUEBAS.splice(PRUEBAS.indexOf(pt), 0, {id:'coag3', s:'coag', p:0, n:'Tiempos de coagulación (PT, INR y PTT)', alias:'protrombina tromboplastina pt inr ptt', junta:['pt','ptt'],
     f:[{...pt.f[0], sub:'Tiempo de protrombina (PT / INR)'}, ...pt.f.slice(1), {...ptt.f[0], sub:'Tiempo parcial de tromboplastina (PTT)'}, ...ptt.f.slice(1)]}); }
+/* Antígenos febriles cuantificados (dic-26): se escribe el valor (no el título) y la referencia es "Valor normal: < 80".
+   El examen viejo 'febriles' (desplegable NEGATIVO / 1:80…) queda oculto solo para que las órdenes anteriores se sigan viendo, imprimiendo y cobrando igual. */
+{ const fv = PRUEBAS.find(p => p.id === 'febriles'); fv.viejo = true;
+  const q = (k, n) => num(k, n, '', null, {rt: 'Valor normal: < 80', hi: 80, dec: 0});
+  PRUEBAS.splice(PRUEBAS.indexOf(fv), 0, {id: 'febq', s: 'febriles', p: 0, n: 'Antígenos febriles', alias: 'febriles tifoidea typhi paratyphi brucella proteus cuantificado', junta: ['febriles'],
+    f: [q('fq_tyo', 'S. typhi "O"'), q('fq_tyh', 'S. typhi "H"'), q('fq_pah', 'S. paratyphi "AH"'), q('fq_pbh', 'S. paratyphi "BH"'), q('fq_bru', 'Brucella abortus'), q('fq_prox', 'Proteus OX19')]}); }
 /* Glicemia postprandial (dic-26): se encuentra también escribiendo "post prandial", "postpandrial" o "pospandrial". */
 PRUEBAS.find(p => p.id === 'glicpp').alias = 'post prandial postpandrial pospandrial pospandial despues de comer';
 PRUEBAS.find(p => p.id === 'glic60').alias = 'una hora 1 hora postprandial post prandial postpandrial';
@@ -613,7 +619,7 @@ const LISTA_PRECIOS = {
   fos:25000, mg:25000, ca:25000, malbp:50000, malb24:50000, malbh:50000, hba1c:90000,
   hiv:16000, vdrl:16000, sifconf:30000, trep:30000, emb:22000, bhcg_cual:22000, pcr:30000, febriles:40000,
   dengg:65000, dengm:65000, cmv:40000, cmvg:40000, cmvm:40000, ferr:70000, ferr_e:70000,
-  hepa:17000, hbsag:17000, hbcore:17000, hepc:17000, hpyl_ag:50000, hpyl_r:50000, toxog_r:50000, toxom_r:50000,
+  febq:40000, hepa:17000, hbsag:17000, hbcore:17000, hepc:17000, hpyl_ag:50000, hpyl_r:50000, toxog_r:50000, toxom_r:50000,
   uro:17000, copro:17000, rih:20000, mono:30000, fr:17000, aso:17000, soh:30000, sudan:25000, hecesvar:25000,
   t3l:32000, t4l:32000, tsh:32000, atpo:40000, atg:40000, insul:32000, fsh:32000, lh:32000, dimd:80000, prl:32000,
   chagas:40000, psa:90000, afp:35000, ca125:35000, ca153:35000, ca199:35000, cea:35000, bhcg:65000,
@@ -646,7 +652,7 @@ const ORDEN_FORM = [
  {g:'Coagulación y serología',i:[['PT, PTT, INR',['coag3']],['Fibrinógeno',['fib']],['H.I.V.',['hiv']],['V.D.R.L.',['vdrl']],['Confirmatorio de sífilis',['sifconf']],
    ['V.S.G.',['vsg']],['P.C.R. cuantificada',['pcr']],['Dímero D',['dimd']],['A.S.T.O.',['aso']],['Factor reumatoideo',['fr']],['Citomegalovirus IgG/IgM',['cmv']],
    ['Monotest (Epstein Barr)',['mono']],['Mycoplasma pneumoniae IgG/IgM',['myco','mycom']],['Dengue IgG/IgM, NS1',['dengg','dengm','dengns1']],['Hepatitis "A"',['hepa']],['Hepatitis "B"',['hbsag']],
-   ['Hepatitis "C"',['hepc']],['Hepatitis "B" anti core',['hbcore']],['Antígenos febriles',['febriles']],['Toxoplasmosis IgG/IgM cualitativo',['toxog_r','toxom_r']],
+   ['Hepatitis "C"',['hepc']],['Hepatitis "B" anti core',['hbcore']],['Antígenos febriles',['febq']],['Toxoplasmosis IgG/IgM cualitativo',['toxog_r','toxom_r']],
    ['Toxoplasmosis IgG/IgM cuantitativo',['toxog','toxom']],['Panel respiratorio',['resp']]]},
  {g:'Heces y orina',i:[['H. pylori en heces',['hpyl_ag']],['H. pylori en sangre',['hpyl_ab']],['Prueba de embarazo cuantitativa',['bhcg']],['Prueba de embarazo cualitativa',['emb']],
    ['Coproanálisis',['copro']],['Sangre oculta en heces',['soh']],['Leucograma fecal',['rih']],['Sudán III',['sudan']],['Azúcares reductores',['hecesvar']],['Uroanálisis',['uro']],['Depuración de creatinina',['depcrea']],['Proteinuria de 24 horas',['prot24']],
@@ -870,7 +876,9 @@ function aplicarOpciones(ops) {
 }
 /* ================== LÓGICA DE LABORATORIO ================== */
 const sigNum = () => Object.values(S.ordenes).reduce((m, o) => Math.max(m, +o.num || 0), 0) + 1;
-const precio = id => S.cfg.precios[id] ?? PRUEBA[id]?.p ?? 0;
+/* Un examen nuevo que reemplaza a otro usa el precio que el laboratorio le haya puesto al viejo en Ajustes, hasta que le pongan uno propio */
+const HEREDA_PRECIO = {febq: 'febriles'};
+const precio = id => S.cfg.precios[id] ?? S.cfg.precios[HEREDA_PRECIO[id]] ?? PRUEBA[id]?.p ?? 0;
 const precioPara = (id, tipo) => tipo === 'animal' && PRECIO_ANIMAL[id] != null ? ((S.cfg.preciosAnimal || {})[id] ?? PRECIO_ANIMAL[id]) : precio(id);
 /* Precios de una orden aplicando las reglas del laboratorio: animales, incluidas, combos y "sola" */
 function preciosOrden(ids, tipo) {

@@ -182,3 +182,8 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 
 ## Anti-TG
 - Valor de referencia: **Positivo > 125 UI/mL** (antes decía “Según el kit utilizado”). Si en Ajustes → Valores de referencia hay otro texto guardado, ese manda.
+
+## Antígenos febriles cuantificados
+- Se escribe el **valor** de cada antígeno (S. typhi O y H, S. paratyphi AH y BH, Brucella abortus, Proteus OX19) y la referencia dice **Valor normal: < 80**. Un valor de 80 o más sale marcado ↑.
+- Las órdenes anteriores (con el desplegable NEGATIVO / 1:80…) se siguen viendo e imprimiendo igual.
+- Precio: el mismo de antes ($40.000, o el que el laboratorio le haya puesto en Ajustes → Precios a los antígenos febriles).
