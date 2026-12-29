@@ -1609,7 +1609,7 @@ function waTexto(o, conRes) {
   const p = S.pacientes[o.pacId] || o.pac, lab = S.cfg.labs[tipoLab(o)];
   let m = `Hola${p.tipo==='animal'&&p.prop?' '+p.prop:' '+(p.nombre||'').split(' ')[0]}, le escribimos de ${lab.nombre}. Los resultados de ${p.tipo==='animal'?p.nombre:'su orden'} N° ${String(o.num).padStart(4,'0')} del ${fFecha(o.fecha)} ya están listos.`;
   if (conRes) { const v = valores(o); m += '\n';
-    for (const id of o.pruebas) { const pr = PRUEBA[id]; if (!pr || pr.serv) continue; m += `\n*${pr.n}*`;
+    for (const id of ordenRep(o.pruebas)) { const pr = PRUEBA[id]; if (!pr || pr.serv) continue; m += `\n*${pr.n}*`;
       for (const f of camposDe(pr, o)) { const x = v[f.k]; if (x == null || x === '' || f.noImp) continue; const fl = bandera(f, x, o.perfil, edadO(o)); m += `\n• ${f.n}: ${typeof x === 'number' ? fmtRes(f, x) : x} ${f.u||''}${fl==='H'?' ↑':fl==='L'?' ↓':''}`; } } }
   const saldo = totalOrden(o) - pagado(o); if (saldo > 0) m += `\n\nSaldo pendiente: ${cop(saldo)}.`;
   if (o.token && S.cfg.portal !== false) m += `\n\nVea sus resultados aquí: ${urlPortal(o.token)}`;
@@ -1628,9 +1628,19 @@ function bloquePac(o) {
    <div><b>${an?'PROPIETARIO':'CÉDULA'}:</b> ${esc(an?`${p.prop||''} ${p.ced?'· C.I. '+p.ced:''}`:p.ced)}</div><div><b>${o.numDia ? 'N° DEL DÍA:' : 'ORDEN N°:'}</b> ${o.numDia ? `${esc(o.numDia)} <span style="color:#777">· orden ${String(o.num).padStart(4,'0')}</span>` : String(o.num).padStart(4,'0')}</div>
    <div><b>EDAD:</b> ${esc(edadTxt(p))} ${p.sexo?`· <b>SEXO:</b> ${p.sexo==='F'?(an?'Hembra':'Femenino'):(an?'Macho':'Masculino')}`:''}</div><div>${o.medico?`<b>MÉDICO:</b> ${esc(o.medico)}`:''}</div></div>`;
 }
+/* Las glicemias salen siempre juntas y en este orden, donde empieza Química sanguínea; lo demás queda como está */
+const GLIC_ORDEN = ['glic', 'glic60', 'glic120', 'glicpp'];
+function ordenRep(ids) {
+  const g = GLIC_ORDEN.filter(x => ids.includes(x)); if (!g.length) return ids;
+  const out = []; let puesto = false;
+  for (const x of ids) { const esG = GLIC_ORDEN.includes(x);
+    if (!puesto && (esG || PRUEBA[x]?.s === 'quim')) { out.push(...g); puesto = true; }
+    if (!esG) out.push(x); }
+  return out;
+}
 function reporteHTML(o, filtro, separar) {
   const v = valores(o), lab = S.cfg.labs[tipoLab(o)], bio = S.cfg.bio, secs = {};
-  for (const id of o.pruebas) { const p = PRUEBA[id]; if (p && !p.serv && (!filtro || filtro.has(p.s))) (secs[p.s] ??= []).push(p); }
+  for (const id of ordenRep(o.pruebas)) { const p = PRUEBA[id]; if (p && !p.serv && (!filtro || filtro.has(p.s))) (secs[p.s] ??= []).push(p); }
   const filas = ps => ps.flatMap(p => { const out = []; let hayFila = false; const sub = (ps.length > 1 && p.f.length > 1) ? `<tr class="subr"><td colspan="4">${esc(p.n)}</td></tr>` : '';
     for (const f of camposDe(p, o)) { const x = v[f.k]; if (x == null || x === '' || f.noImp) continue;
       if (f.sub && p.f.length > 3) out.push(`<tr class="subr"><td colspan="4">${esc(f.sub)}</td></tr>`);
