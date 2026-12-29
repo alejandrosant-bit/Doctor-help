@@ -1800,9 +1800,21 @@ function editarExamenes(o) {
     pierde.length ? conPinRes(guardar, `Vas a quitar resultados ya cargados: ${pierde.map(x => PRUEBA[x].n).join(', ')}`, () => toast('No se cambió nada')) : guardar(); };
 }
 
+/* Antígenos febriles (dic-26): una orden abierta (sin validar) que todavía trae el examen viejo con desplegable pasa sola al examen
+   cuantificado al desbloquear sus resultados. Las órdenes validadas o entregadas no se tocan. Un título ya elegido (1:160) pasa como 160;
+   lo guardado antes se conserva en la orden. */
+const FEB_VIEJO = ['tyo', 'tyh', 'pah', 'pbh', 'bru', 'prox'];
+const febAntiguo = o => !!o && o.pruebas.includes('febriles') && !o.pruebas.includes('febq') && !o.validado && (o.estado === 'pendiente' || o.estado === 'proceso');
+function pasarFebCuant(o) {
+  const f = {pruebas: o.pruebas.map(x => x === 'febriles' ? 'febq' : x)};
+  if (o.precios && 'febriles' in o.precios) { f['precios.febq'] = o.precios.febriles; f['precios.febriles'] = BORRAR; }
+  FEB_VIEJO.forEach(k => { const m = String(o.res?.[k] ?? '').match(/^\s*1\s*:\s*(\d+)\s*$/); if (m && (o.res?.['fq_' + k] ?? '') === '') f['res.fq_' + k] = m[1]; });
+  DB.patch('ordenes', o.id, f); toast('Antígenos febriles: ahora se escribe el valor (valor normal menor de 80)');
+}
 function bOrden() {
   if (!ORD()) return;
   const id = PARAM;
+  if (resLibre(id) && febAntiguo(ORD())) { pasarFebCuant(ORD()); render(); return; }
   document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { vaciar(id); UI.tab = b.dataset.tab; UI.mm_pg = null; render(); }));
   document.querySelectorAll('[data-estado]').forEach(b => b.addEventListener('click', () => { vaciar(id); const e = b.dataset.estado, f = {estado:e};
     if (e === 'entregado') f.entregado = ahoraISO(); if (e === 'listo') f.validado = ahoraISO(); DB.patch('ordenes', id, f); if (e === 'listo' || e === 'entregado') alValidar(ORD()); render(); }));

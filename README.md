@@ -185,5 +185,5 @@ Los datos del laboratorio van en `labs/cardiosalud/…`, separados de las otras 
 
 ## Antígenos febriles cuantificados
 - Se escribe el **valor** de cada antígeno (S. typhi O y H, S. paratyphi AH y BH, Brucella abortus, Proteus OX19) y la referencia dice **Valor normal: < 80**. Un valor de 80 o más sale marcado ↑.
-- Las órdenes anteriores (con el desplegable NEGATIVO / 1:80…) se siguen viendo e imprimiendo igual.
+- Las órdenes **abiertas** (pendientes o en proceso, sin validar) que traían el desplegable pasan solas al examen cuantificado al desbloquear sus resultados con el PIN; un título ya elegido (1:160) queda como 160. Las órdenes **validadas o entregadas** se siguen viendo e imprimiendo igual que antes.
 - Precio: el mismo de antes ($40.000, o el que el laboratorio le haya puesto en Ajustes → Precios a los antígenos febriles).
